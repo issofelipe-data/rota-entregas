@@ -289,8 +289,15 @@
       return { status: 'sem_rua', metros: null, ruaDoPino: ruaDoPino, pin: pin, naRua: null };
     }
     const naRua = { lat: melhor.r.qy / MY, lon: melhor.r.qx / MX };
-    const status = melhor.r.metros > RAIO_SUSPEITO_M ? 'longe' : 'ok';
-    return { status: status, metros: Math.round(melhor.r.metros), ruaDoPino: ruaDoPino, pin: pin, naRua: naRua };
+    if (melhor.r.metros > RAIO_SUSPEITO_M) {
+      return { status: 'longe', metros: Math.round(melhor.r.metros), ruaDoPino: ruaDoPino, pin: pin, naRua: naRua };
+    }
+    let espalhado = 0;
+    pinos.forEach(function (a) { pinos.forEach(function (b) { espalhado = Math.max(espalhado, metros(a[0], a[1], b[0], b[1])); }); });
+    if (espalhado > RAIO_SUSPEITO_M) {
+      return { status: 'divergente', metros: Math.round(espalhado), ruaDoPino: ruaDoPino, pin: pin, naRua: naRua, pinos: pinos };
+    }
+    return { status: 'ok', metros: Math.round(melhor.r.metros), ruaDoPino: ruaDoPino, pin: pin, naRua: naRua };
   }
 
   const Nucleo = {
