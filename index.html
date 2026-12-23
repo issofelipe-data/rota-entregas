@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rota de entregas</title>
+<meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
+<meta name="theme-color" content="#06222e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#4a6873,#9fc3cf);
+ --panel:light-dark(#ffffff,#0c3242);--line:light-dark(#b9d6e0,#1e4d5f);--map:light-dark(#f4fbfd,#0a2a37);
+ --rua:light-dark(#a9c3cc,#2f5a6a);--acc:#ff2e7e;--bad:#e8132f;--ok:light-dark(#0b7a55,#3fd29b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.n{font-family:"Space Grotesk",Inter,sans-serif}
+button,label.bt,a.bt{font:600 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);
+ background:var(--panel);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none}
+button:focus-visible,a:focus-visible,label.bt:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--ink);color:var(--bg)}
+.ace{background:var(--acc);border-color:var(--acc);color:#fff}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font-size:22px;margin:0;line-height:1.05}
+header .st{flex:1;font-size:14px;opacity:.9}
+header label.bt{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+#arquivo{position:absolute;opacity:0;width:1px;height:1px}
+main{max-width:1240px;margin:0 auto;padding:0 0 120px}
+#vazio{padding:40px 20px;text-align:center}
+#vazio h2{font-size:34px;line-height:1.05;margin:0 0 12px}
+#vazio p{max-width:34em;margin:0 auto 20px;color:var(--soft)}
+#caixaMapa{position:relative;height:46vh;min-height:280px;background:var(--map);border-bottom:2px solid var(--line)}
+#mapa{width:100%;height:100%;display:block;touch-action:none}
+#flut{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px}
+#flut button{min-width:44px;padding:0 12px;font-size:14px}
+#modo{display:none;position:absolute;left:10px;right:10px;top:10px;background:var(--acc);color:#fff;border-radius:12px;padding:10px 12px;font-weight:600;gap:8px;align-items:center}
+#modo.on{display:flex}#modo span{flex:1}#modo button{border-color:#fff;background:transparent;color:#fff;min-height:36px}
+#partida{padding:10px 14px 0;font-size:14px;color:var(--soft)}
+#partida b{color:var(--ink)}
+#avisos{padding:0 14px}
+.aviso{background:var(--panel);border:2px solid var(--bad);border-radius:14px;padding:12px;margin:10px 0}
+.aviso h3{margin:0 0 4px;font-size:17px}.aviso p{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.aviso .bts{display:flex;gap:8px;flex-wrap:wrap}.aviso button{font-size:14px;min-height:40px;padding:0 12px}
+#barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:2px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
+#barra a.bt{flex:1}
+#barra .sw{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+#barra input{width:22px;height:22px;accent-color:var(--acc)}
+ol#lista{list-style:none;margin:0;padding:0 14px}
+li.pt{background:var(--panel);border:2px solid var(--line);border-radius:14px;margin:10px 0;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+li.pt.sel{border-color:var(--acc)}
+li.pt .n{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:18px;font-weight:700}
+li.pt:first-child .n{background:var(--acc);color:#fff}
+li.pt .end{margin:0;font-weight:600;font-size:17px;line-height:1.3}
+li.pt .meta{margin:0;font-size:14px;color:var(--soft)}
+li.pt .comp{margin:0;font-size:13px;color:var(--soft);font-style:italic}
+li.pt .bts{grid-column:1/-1;display:flex;gap:8px;margin-top:6px}
+li.pt .bts button{flex:1}li.pt .bts a.bt{flex:none;font-size:14px}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 6px;margin-right:4px;border:1px solid currentColor}
+.tag.bad{color:var(--bad)}.tag.ok{color:var(--ok)}.tag.ace{color:var(--acc)}
+details{margin:14px;background:var(--panel);border-radius:14px;border:2px solid var(--line);padding:4px 12px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details ul{list-style:none;padding:0;margin:0 0 10px}details li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+details li button{min-height:36px;font-size:14px;padding:0 10px}
+textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;background:var(--map);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px}
+.linha{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+footer{font-size:13px;color:var(--soft);padding:10px 14px}
+#toast{position:fixed;left:14px;right:14px;bottom:84px;z-index:9;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px;display:none;gap:10px;align-items:center;font-size:15px}
+#toast.on{display:flex}#toast span{flex:1}#toast button{background:transparent;color:var(--bg);border-color:var(--bg);min-height:38px}
+.oculto{display:none!important}
+@media(min-width:900px){#app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}#caixaMapa{height:calc(100vh - 64px);position:sticky;top:64px}}
+@media(prefers-reduced-motion:no-preference){li.pt{transition:border-color .2s}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Rota</h1>
+ <span class="st" id="status">Abra a planilha do dia</span>
+ <label class="bt" for="arquivo">Abrir planilha</label>
+ <input type="file" id="arquivo" accept=".xlsx,.xls,.csv">
+</header>
+<main>
+ <section id="vazio">
+  <h2>Sua rota, refeita a cada entrega</h2>
+  <p>Abra a planilha que o SPX manda. A página confere os pinos, monta a ordem pelas ruas de verdade e recalcula quando você marca "Entregue". A planilha não sai do seu celular.</p>
+  <label class="bt ace" for="arquivo">Abrir planilha do dia</label>
+  <p id="carregandoMapa" style="margin-top:16px">Carregando mapa de ruas…</p>
+ </section>
+ <div id="app" class="oculto">
+  <div id="caixaMapa">
+   <canvas id="mapa" aria-label="Mapa da rota"></canvas>
+   <div id="modo"><span id="modoTxt"></span><button id="modoSair">Cancelar</button></div>
+   <div id="flut">
+    <button id="btGps" title="Usar meu GPS como partida">GPS</button>
+    <button id="btAqui" title="Marcar no mapa onde estou">Estou aqui</button>
+    <button id="btCentro" title="Mostrar a rota inteira">Ver tudo</button>
+   </div>
+  </div>
+  <div>
+   <div id="partida"></div>
+   <section id="avisos"></section>
+   <ol id="lista"></ol>
+   <details id="secNao"><summary id="sumNao">Não deu (0)</summary><ul id="listaNao"></ul></details>
+   <details id="secOk"><summary id="sumOk">Entregues (0)</summary><ul id="listaOk"></ul></details>
+   <details><summary>Correções de pino (backup)</summary>
+    <p style="font-size:14px;color:var(--soft)">As correções ficam neste celular e valem nos próximos dias. Copie e guarde em algum lugar de vez em quando.</p>
+    <div class="linha"><button id="btCopiar">Copiar correções</button><button id="btColar">Colar correções</button></div>
+    <textarea id="txtCor" aria-label="Correções em texto"></textarea>
+   </details>
+   <footer>Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas.</footer>
+  </div>
+ </div>
+</main>
+<nav id="barra" class="oculto">
+ <a class="bt pri" id="btMaps" href="#" target="_blank" rel="noopener">Abrir próximos 10 no Maps</a>
+ <label class="sw"><input type="checkbox" id="sacos" checked> Sacos</label>
+</nav>
+<div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="nucleo.js"></script>
+<script>
+{
+const N = window.Nucleo;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const km = (m) => (m / 1000).toFixed(1).replace('.', ',') + ' km';
+const S = {
+  idx: null, pontos: [], porId: new Map(), conf: new Map(), dia: null, ordem: [], trechos: [], metros: 0,
+  pegos: new Set(), est: null, cor: {}, modo: null, sel: null, calcId: 0, desfazer: null, avisouGuardar: false
+};
+
+/* ---------- guardar no celular ---------- */
+function ler(k, padrao) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
+function grava(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) {
+    if (!S.avisouGuardar) { S.avisouGuardar = true; toast('Este navegador não deixa guardar o progresso. Se recarregar a página, marque de novo.'); }
+    return false;
+  }
+}
+function hoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function salva() { if (S.dia) grava(S.dia, S.est); }
+S.cor = ler('rota:correcoes', {});
+
+/* ---------- calculo (worker; sem worker, aqui mesmo) ---------- */
+let W = null, seq = 0;
+const esperando = new Map();
+const cacheLocal = new Map();
+try {
+  W = new Worker('worker.js');
+  W.onmessage = (e) => {
+    const f = esperando.get(e.data.id);
+    if (!f) return;
+    esperando.delete(e.data.id);
+    if (e.data.tipo === 'erro') f.rej(new Error(e.data.msg)); else f.res(e.data);
+  };
+  W.onerror = () => { W = null; esperando.forEach((f) => f.rej(new Error('worker'))); esperando.clear(); };
+} catch (e) { W = null; }
+async function calcLocal(msg) {
+  await mapaPronto;
+  return N.atende(msg, S.idx, cacheLocal);
+}
+function calc(msg) {
+  if (!W) return calcLocal(msg);
+  return new Promise((res, rej) => {
+    const id = ++seq;
+    esperando.set(id, { res, rej });
+    W.postMessage(Object.assign({ id }, msg));
+  }).catch((e) => { if (e.message === 'worker') return calcLocal(msg); throw e; });
+}
+
+/* ---------- mapa de ruas ---------- */
+let caixas = null;
+const mapaPronto = fetch('ruas.json').then((r) => {
+  if (!r.ok) throw new Error('mapa ' + r.status);
+  return r.json();
+}).then((ruas) => {
+  S.idx = N.indiceRuas(ruas);
+  caixas = S.idx.linhas.map((l) => {
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+    l.forEach((i) => { const x = S.idx.x[i], y = -S.idx.y[i]; a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); });
+    return [a, b, c, d];
+  });
+  $('carregandoMapa').textContent = '';
+  desenha();
+}).catch((e) => { $('carregandoMapa').textContent = 'Não consegui carregar o mapa de ruas: ' + e.message; });
+
+/* ---------- planilha ---------- */
+$('arquivo').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!window.XLSX) { toast('A biblioteca de planilha não carregou. Confira a internet e tente de novo.'); return; }
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+    grava('rota:planilha', { data: hoje(), nome: f.name, linhas });
+    await abre(linhas, f.name);
+  } catch (err) { toast('Não consegui ler essa planilha: ' + err.message); }
+});
+
+async function abre(linhas, nome) {
+  const pacotes = N.lePlanilha(linhas);
+  if (!pacotes.length) { toast('Não achei pacotes nessa planilha.'); return; }
+  const pontos = N.agrupa(pacotes);
+  S.dia = 'rota:' + hoje() + ':' + (pacotes[0].at || nome);
+  S.est = Object.assign({ entregues: [], naoDeu: [], ignorados: [], partida: null, sacos: true, maiorDezena: 0 }, ler(S.dia, {}));
+  S.pontos = pontos;
+  S.porId = new Map(pontos.map((p) => [p.id, p]));
+  $('sacos').checked = S.est.sacos;
+  $('vazio').classList.add('oculto');
+  $('app').classList.remove('oculto');
+  $('barra').classList.remove('oculto');
+  status('Conferindo pinos…');
+  try {
+    const r = await calc({ tipo: 'conferir', pontos: pontos.map((p) => ({ id: p.id, ruaNorm: p.ruaNorm, pinos: p.pinos })) });
+    S.conf = new Map(pontos.map((p, i) => [p.id, r.conf[i]]));
+  } catch (err) { S.conf = new Map(); toast('Não consegui conferir os pinos: ' + err.message); }
+  salva();
+  redimensiona();
+  verTudo();
+  await recalcula();
+  gpsAutomatico();
+}
+
+/* ---------- pontos ---------- */
+function ignorado(p) { return S.est.ignorados.includes(p.id); }
+function suspeito(p) { const c = S.conf.get(p.id); return !!c && c.status !== 'ok' && !S.cor[p.id] && !ignorado(p); }
+function posicao(p) {
+  const c = S.cor[p.id];
+  if (c) return { lat: c[0], lon: c[1] };
+  const cf = S.conf.get(p.id);
+  if (cf && cf.status === 'longe' && cf.naRua && !ignorado(p)) return { lat: cf.naRua.lat, lon: cf.naRua.lon };
+  if (cf && cf.pin) return { lat: cf.pin[0], lon: cf.pin[1] };
+  if (p.lat != null) return { lat: p.lat, lon: p.lon };
+  return null;
+}
+function ativos() { return S.pontos.filter((p) => !S.est.entregues.includes(p.id) && !S.est.naoDeu.includes(p.id)); }
+function destino(p) { return N.destinoMaps(p, ignorado(p) ? { status: 'ok' } : S.conf.get(p.id), S.cor[p.id]); }
+function complementos(p) {
+  const c = new Set();
+  p.pacotes.forEach((x) => { const t = x.endereco.split(',').slice(2).join(',').trim(); if (t) c.add(t); });
+  return Array.from(c).join(' · ');
+}
+
+/* ---------- rota ---------- */
+async function recalcula() {
+  const lista = ativos().map((p) => ({ p, pos: posicao(p) }));
+  const com = lista.filter((x) => x.pos), sem = lista.filter((x) => !x.pos);
+  if (!com.length) { S.ordem = sem.map((x) => x.p.id); S.trechos = []; S.metros = 0; render(); return; }
+  let partida = S.est.partida;
+  if (!partida) {
+    const prim = com.slice().sort((a, b) => (a.p.seq || 1e9) - (b.p.seq || 1e9))[0];
+    partida = { lat: prim.pos.lat, lon: prim.pos.lon, origem: 'primeira', id: prim.p.id };
+  }
+  const soltos = Array.from(N.soltos(com.map((x) => x.p), S.est.maiorDezena));
+  const meu = ++S.calcId;
+  status('Calculando rota…');
+  try {
+    const r = await calc({
+      tipo: 'rota', partida: { lat: partida.lat, lon: partida.lon }, sacos: S.est.sacos, soltos,
+      pontos: com.map((x) => ({ id: x.p.id, lat: x.pos.lat, lon: x.pos.lon, dezena: x.p.dezena }))
+    });
+    if (meu !== S.calcId) return;
+    S.ordem = r.ordem.slice(1).map((i) => com[i - 1].p.id).concat(sem.map((x) => x.p.id));
+    S.trechos = r.trechos;
+    S.metros = r.metros;
+    S.pegos = new Set((r.pegos || []).map((i) => com[i - 1].p.id));
+    S.partidaUsada = partida;
+  } catch (err) {
+    if (meu === S.calcId) toast('Erro no cálculo: ' + err.message);
+  }
+  if (meu === S.calcId) render();
+}
+
+function menorDezenaRestante() {
+  let m = Infinity;
+  ativos().forEach((p) => { if (p.dezena != null && p.dezena >= S.est.maiorDezena && !S.pegos.has(p.id)) m = Math.min(m, p.dezena); });
+  return m;
+}
+
+function marca(id, lista) {
+  const p = S.porId.get(id);
+  if (!p) return;
+  S.desfazer = JSON.stringify(S.est);
+  if (lista === 'entregues' && p.dezena != null && p.dezena <= menorDezenaRestante()) {
+    S.est.maiorDezena = Math.max(S.est.maiorDezena, p.dezena);
+  }
+  S.est[lista].push(id);
+  const pos = posicao(p);
+  if (pos) S.est.partida = { lat: pos.lat, lon: pos.lon, origem: 'entrega', id };
+  salva();
+  toast((lista === 'entregues' ? 'Entregue: ' : 'Não deu: ') + p.enderecoTexto, true);
+  recalcula();
+}
+function tira(lista, id) {
+  S.desfazer = JSON.stringify(S.est);
+  S.est[lista] = S.est[lista].filter((x) => x !== id);
+  salva();
+  recalcula();
+}
+
+/* ---------- tela ---------- */
+function status(t) { $('status').textContent = t; }
+
+function textoPartida() {
+  const pt = S.partidaUsada;
+  if (!pt) return '';
+  if (pt.origem === 'gps') return 'seu GPS' + (pt.prec ? ' (±' + Math.round(pt.prec) + ' m)' : '');
+  if (pt.origem === 'toque') return 'ponto marcado no mapa';
+  const p = pt.id && S.porId.get(pt.id);
+  if (pt.origem === 'entrega') return 'última entrega' + (p ? ', ' + p.enderecoTexto : '');
+  return 'primeira parada da Shopee' + (p ? ', ' + p.enderecoTexto : '');
+}
+
+function linhaParadas(p) {
+  const n = p.pacotes.length;
+  const par = p.paradas.length ? 'parada ' + p.paradas.join(', ') : 'sem parada';
+  return par + ' · ' + n + (n > 1 ? ' pacotes' : ' pacote') + (p.bairro ? ' · ' + p.bairro : '');
+}
+
+function textoAviso(p) {
+  const c = S.conf.get(p.id);
+  if (c.status === 'longe') return 'O pino está a ' + c.metros + ' m da ' + p.rua + '. Ele cai na ' + (c.ruaDoPino || 'outra rua') + '.';
+  if (c.status === 'divergente') return 'Este endereço veio com pinos a ' + c.metros + ' m um do outro.';
+  if (c.status === 'sem_rua') return 'Não achei a ' + p.rua + ' no mapa. O pino cai na ' + (c.ruaDoPino || 'rua sem nome') + '.';
+  return 'Este endereço veio sem pino. Vou mandar o Maps pelo endereço escrito.';
+}
+
+function render() {
+  const at = ativos();
+  const pac = at.reduce((s, p) => s + p.pacotes.length, 0);
+  status(pac ? pac + (pac > 1 ? ' pacotes' : ' pacote') + ' · ' + at.length + ' pontos · ' + km(S.metros) : 'Tudo entregue!');
+  $('partida').innerHTML = S.partidaUsada ? 'Saindo de: <b>' + esc(textoPartida()) + '</b>' : '';
+
+  $('avisos').innerHTML = at.filter(suspeito).map((p) => {
+    const c = S.conf.get(p.id);
+    return '<div class="aviso" data-id="' + esc(p.id) + '"><h3>Pino suspeito: ' + esc(p.enderecoTexto) + '</h3><p>' +
+      esc(linhaParadas(p)) + '. ' + esc(textoAviso(p)) + '</p><div class="bts">' +
+      (c.naRua ? '<button data-a="rua">Usar a rua escrita</button>' : '') +
+      '<button data-a="mover">Mover no mapa</button><button data-a="ignorar">Pino está certo</button></div></div>';
+  }).join('');
+
+  $('lista').innerHTML = S.ordem.map((id, k) => {
+    const p = S.porId.get(id);
+    const tags = [];
+    if (p.dezena != null) tags.push('<span class="tag">saco ' + p.dezena + '-' + (p.dezena + 9) + '</span>');
+    if (S.pegos.has(id)) tags.push('<span class="tag ace">no caminho</span>');
+    if (S.cor[id]) tags.push('<span class="tag ok">pino corrigido</span>');
+    if (suspeito(p)) tags.push('<span class="tag bad">pino suspeito</span>');
+    if (!posicao(p)) tags.push('<span class="tag bad">sem pino</span>');
+    const dist = S.trechos[k] != null ? ' · a ' + (S.trechos[k] < 1000 ? Math.round(S.trechos[k]) + ' m' : km(S.trechos[k])) : '';
+    const comp = complementos(p);
+    return '<li class="pt' + (S.sel === id ? ' sel' : '') + '" data-id="' + esc(id) + '"><span class="n">' + (k + 1) + '</span><div>' +
+      '<p class="end">' + esc(p.enderecoTexto) + '</p><p class="meta">' + esc(linhaParadas(p) + dist) + '</p>' +
+      (comp ? '<p class="comp">' + esc(comp) + '</p>' : '') + (tags.length ? '<p class="meta">' + tags.join('') + '</p>' : '') +
+      '</div><div class="bts"><button class="pri" data-a="ok">Entregue</button><button data-a="nao">Não deu</button>' +
+      '<a class="bt" target="_blank" rel="noopener" href="' + esc(N.linksMaps([destino(p)])[0]) + '">Maps</a></div></li>';
+  }).join('');
+
+  const nao = S.est.naoDeu.map((id) => S.porId.get(id)).filter(Boolean);
+  $('sumNao').textContent = 'Não deu (' + nao.length + ')';
+  $('listaNao').innerHTML = nao.map((p) => '<li data-id="' + esc(p.id) + '"><span>' + esc(p.enderecoTexto) + '</span><button data-a="denovo">Tentar de novo</button></li>').join('');
+  const ok = S.est.entregues.map((id) => S.porId.get(id)).filter(Boolean);
+  $('sumOk').textContent = 'Entregues (' + ok.length + ')';
+  $('listaOk').innerHTML = ok.map((p) => '<li data-id="' + esc(p.id) + '"><span>' + esc(p.enderecoTexto) + '</span><button data-a="volta">Desfazer</button></li>').join('');
+
+  const prox = S.ordem.slice(0, 10).map((id) => destino(S.porId.get(id)));
+  const bt = $('btMaps');
+  if (prox.length) { bt.href = N.linksMaps(prox)[0]; bt.classList.remove('oculto'); } else bt.classList.add('oculto');
+  desenha();
+}
+
+/* ---------- botoes ---------- */
+$('lista').addEventListener('click', (e) => {
+  const li = e.target.closest('li.pt');
+  if (!li) return;
+  const id = li.dataset.id, a = e.target.closest('button') && e.target.closest('button').dataset.a;
+  if (a === 'ok') marca(id, 'entregues');
+  else if (a === 'nao') marca(id, 'naoDeu');
+  else if (!e.target.closest('a')) { S.sel = id; centraEm(id); render(); }
+});
+$('avisos').addEventListener('click', (e) => {
+  const b = e.target.closest('button'), card = e.target.closest('.aviso');
+  if (!b || !card) return;
+  const id = card.dataset.id, c = S.conf.get(id);
+  if (b.dataset.a === 'rua' && c.naRua) { S.cor[id] = [c.naRua.lat, c.naRua.lon]; grava('rota:correcoes', S.cor); recalcula(); }
+  else if (b.dataset.a === 'mover') { modo({ tipo: 'mover', id }, 'Toque no mapa onde fica ' + S.porId.get(id).enderecoTexto); centraEm(id); }
+  else if (b.dataset.a === 'ignorar') { S.est.ignorados.push(id); salva(); recalcula(); }
+});
+$('listaNao').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('naoDeu', li.dataset.id); });
+$('listaOk').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('entregues', li.dataset.id); });
+$('sacos').addEventListener('change', (e) => { S.est.sacos = e.target.checked; salva(); recalcula(); });
+$('btAqui').addEventListener('click', () => modo({ tipo: 'aqui' }, 'Toque no mapa onde você está'));
+$('modoSair').addEventListener('click', () => modo(null));
+$('btCentro').addEventListener('click', () => { verTudo(); desenha(); });
+$('btCopiar').addEventListener('click', async () => {
+  const t = JSON.stringify(S.cor);
+  $('txtCor').value = t;
+  try { await navigator.clipboard.writeText(t); toast('Correções copiadas.'); } catch (e) { $('txtCor').select(); toast('Selecionei o texto: copie pelo menu do celular.'); }
+});
+$('btColar').addEventListener('click', () => {
+  try {
+    const novo = JSON.parse($('txtCor').value);
+    let n = 0;
+    Object.keys(novo).forEach((k) => { const v = novo[k]; if (Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1])) { S.cor[k] = [+v[0], +v[1]]; n++; } });
+    grava('rota:correcoes', S.cor);
+    toast(n + ' correções guardadas.');
+    if (S.pontos.length) recalcula();
+  } catch (e) { toast('Esse texto não é um backup de correções.'); }
+});
+
+function modo(m, texto) {
+  S.modo = m;
+  $('modo').classList.toggle('on', !!m);
+  $('modoTxt').textContent = texto || '';
+}
+
+let toastTimer = null;
+function toast(t, comDesfazer) {
+  $('toastTxt').textContent = t;
+  $('toastBt').classList.toggle('oculto', !comDesfazer);
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), comDesfazer ? 6000 : 4000);
+}
+$('toastBt').addEventListener('click', () => {
+  if (!S.desfazer) return;
+  S.est = JSON.parse(S.desfazer);
+  S.desfazer = null;
+  salva();
+  $('toast').classList.remove('on');
+  recalcula();
+});
+
+/* ---------- GPS ---------- */
+function dentroDoClaude() { try { return window.top !== window.self; } catch (e) { return true; } }
+function semGps(err) {
+  if (dentroDoClaude()) toast('Aqui dentro do Claude o GPS é bloqueado. Use "Estou aqui" ou abra a versão do GitHub.');
+  else if (err && err.code === 1) toast('Localização negada. Libere a localização para este site nas configurações do navegador.');
+  else toast('Não consegui pegar o GPS agora. Tente de novo ou use "Estou aqui".');
+}
+function pegaGps(silencioso) {
+  if (!navigator.geolocation) { if (!silencioso) semGps(); return; }
+  if (!silencioso) toast('Pegando sua posição…');
+  navigator.geolocation.getCurrentPosition((pos) => {
+    S.est.partida = { lat: pos.coords.latitude, lon: pos.coords.longitude, origem: 'gps', prec: pos.coords.accuracy };
+    salva();
+    recalcula();
+  }, (err) => { if (!silencioso) semGps(err); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+$('btGps').addEventListener('click', () => pegaGps(false));
+function gpsAutomatico() {
+  if (S.est.partida || !navigator.permissions) return;
+  navigator.permissions.query({ name: 'geolocation' }).then((s) => { if (s.state === 'granted') pegaGps(true); }).catch(() => {});
+}
+
+/* ---------- desenho do mapa ---------- */
+const cv = $('mapa'), ctx = cv.getContext('2d');
+const V = { s: 0.4, cx: -41.95 * N.MX, cy: 18.857 * N.MY, w: 300, h: 300 };
+function proj(lat, lon) { return [lon * N.MX, -lat * N.MY]; }
+function tela(x, y) { return [(x - V.cx) * V.s + V.w / 2, (y - V.cy) * V.s + V.h / 2]; }
+function mundo(px, py) { return [(px - V.w / 2) / V.s + V.cx, (py - V.h / 2) / V.s + V.cy]; }
+const sonda = document.createElement('i');
+sonda.style.display = 'none';
+document.body.appendChild(sonda);
+function cor(nome) { sonda.style.color = 'var(' + nome + ')'; return getComputedStyle(sonda).color || '#888'; }
+
+function redimensiona() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  V.w = r.width; V.h = r.height;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  desenha();
+}
+const ro = new ResizeObserver(redimensiona);
+ro.observe(cv);
+
+function verTudo() {
+  const pts = ativos().map(posicao).filter(Boolean);
+  if (S.est && S.est.partida) pts.push(S.est.partida);
+  if (!pts.length) return;
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  pts.forEach((p) => { const q = proj(p.lat, p.lon); a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); });
+  V.cx = (a + c) / 2; V.cy = (b + d) / 2;
+  V.s = Math.min(3, Math.max(0.02, Math.min((V.w - 60) / Math.max(c - a, 50), (V.h - 60) / Math.max(d - b, 50))));
+}
+function centraEm(id) {
+  const p = S.porId.get(id), pos = p && posicao(p);
+  if (!pos) return;
+  const q = proj(pos.lat, pos.lon);
+  V.cx = q[0]; V.cy = q[1]; V.s = Math.max(V.s, 1.2);
+  desenha();
+}
+
+function desenha() {
+  if (!V.w) return;
+  ctx.fillStyle = cor('--map'); ctx.fillRect(0, 0, V.w, V.h);
+  if (S.idx && caixas) {
+    const m0 = mundo(0, 0), m1 = mundo(V.w, V.h);
+    ctx.strokeStyle = cor('--rua'); ctx.lineWidth = Math.max(1, Math.min(4, V.s * 6)); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    S.idx.linhas.forEach((l, e) => {
+      const c = caixas[e];
+      if (c[2] < m0[0] || c[0] > m1[0] || c[3] < m0[1] || c[1] > m1[1]) return;
+      l.forEach((i, k) => { const t = tela(S.idx.x[i], -S.idx.y[i]); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); });
+    });
+    ctx.stroke();
+    if (V.s > 1.5) {
+      ctx.fillStyle = cor('--soft'); ctx.font = '11px Inter, sans-serif'; ctx.textAlign = 'center';
+      const vistos = new Set();
+      S.idx.linhas.forEach((l, e) => {
+        const nome = S.idx.ruas.nomes[S.idx.ruas.arestas[e][4]];
+        if (!nome || vistos.has(nome) || l.length < 2) return;
+        const t = tela(S.idx.x[l[0]], -S.idx.y[l[0]]), u = tela(S.idx.x[l[l.length - 1]], -S.idx.y[l[l.length - 1]]);
+        const mx = (t[0] + u[0]) / 2, my = (t[1] + u[1]) / 2;
+        if (mx < 0 || my < 0 || mx > V.w || my > V.h || Math.hypot(u[0] - t[0], u[1] - t[1]) < 90) return;
+        vistos.add(nome);
+        ctx.save(); ctx.translate(mx, my);
+        let ang = Math.atan2(u[1] - t[1], u[0] - t[0]);
+        if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+        ctx.rotate(ang); ctx.fillText(nome, 0, -4); ctx.restore();
+      });
+    }
+  }
+  if (!S.est) return;
+  S.est.entregues.forEach((id) => {
+    const p = S.porId.get(id), pos = p && posicao(p);
+    if (!pos) return;
+    const t = tela.apply(null, proj(pos.lat, pos.lon));
+    ctx.fillStyle = cor('--rua'); ctx.beginPath(); ctx.arc(t[0], t[1], 4, 0, 7); ctx.fill();
+  });
+  const pts = S.ordem.map((id) => { const p = S.porId.get(id); return { p, pos: posicao(p) }; }).filter((x) => x.pos);
+  const inicio = S.partidaUsada;
+  if (inicio && pts.length) {
+    ctx.strokeStyle = cor('--ink'); ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    let t = tela.apply(null, proj(inicio.lat, inicio.lon)); ctx.moveTo(t[0], t[1]);
+    pts.forEach((x) => { t = tela.apply(null, proj(x.pos.lat, x.pos.lon)); ctx.lineTo(t[0], t[1]); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (let k = pts.length - 1; k >= 0; k--) {
+    const x = pts[k], t = tela.apply(null, proj(x.pos.lat, x.pos.lon)), r = k === 0 ? 15 : 12;
+    ctx.fillStyle = suspeito(x.p) ? cor('--bad') : (k === 0 ? cor('--acc') : cor('--ink'));
+    ctx.beginPath(); ctx.arc(t[0], t[1], r, 0, 7); ctx.fill();
+    if (S.sel === x.p.id) { ctx.strokeStyle = cor('--acc'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(t[0], t[1], r + 4, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = (k === 0 || suspeito(x.p)) ? '#fff' : cor('--bg');
+    ctx.font = '700 12px "Space Grotesk", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(k + 1), t[0], t[1] + 1);
+  }
+  if (inicio) {
+    const t = tela.apply(null, proj(inicio.lat, inicio.lon));
+    ctx.fillStyle = cor('--ok'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(t[0], t[1], 8, 0, 7); ctx.fill(); ctx.stroke();
+  }
+}
+
+/* ---------- toque e gestos no mapa ---------- */
+const dedos = new Map();
+let gesto = null;
+cv.addEventListener('pointerdown', (e) => {
+  cv.setPointerCapture(e.pointerId);
+  dedos.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (dedos.size === 1) gesto = { x0: e.offsetX, y0: e.offsetY, t0: Date.now(), cx: V.cx, cy: V.cy, moveu: false };
+  else if (dedos.size === 2) {
+    const [a, b] = Array.from(dedos.values());
+    gesto = { pinca: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: V.s, meio: mundo((a.x + b.x) / 2, (a.y + b.y) / 2), moveu: true };
+  }
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!dedos.has(e.pointerId) || !gesto) return;
+  dedos.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (gesto.pinca && dedos.size === 2) {
+    const [a, b] = Array.from(dedos.values());
+    V.s = Math.min(8, Math.max(0.02, gesto.s0 * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d0));
+    V.cx = gesto.meio[0] - ((a.x + b.x) / 2 - V.w / 2) / V.s;
+    V.cy = gesto.meio[1] - ((a.y + b.y) / 2 - V.h / 2) / V.s;
+  } else if (!gesto.pinca) {
+    const dx = e.offsetX - gesto.x0, dy = e.offsetY - gesto.y0;
+    if (Math.hypot(dx, dy) > 8) gesto.moveu = true;
+    V.cx = gesto.cx - dx / V.s; V.cy = gesto.cy - dy / V.s;
+  }
+  desenha();
+});
+function solta(e) {
+  if (!dedos.has(e.pointerId)) return;
+  dedos.delete(e.pointerId);
+  if (gesto && !gesto.pinca && !gesto.moveu && Date.now() - gesto.t0 < 600) toque(e.offsetX, e.offsetY);
+  if (dedos.size === 1) { const [a] = Array.from(dedos.values()); gesto = { x0: a.x, y0: a.y, t0: 0, cx: V.cx, cy: V.cy, moveu: true }; }
+  else if (!dedos.size) gesto = null;
+}
+cv.addEventListener('pointerup', solta);
+cv.addEventListener('pointercancel', solta);
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const m = mundo(e.offsetX, e.offsetY);
+  V.s = Math.min(8, Math.max(0.02, V.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+  V.cx = m[0] - (e.offsetX - V.w / 2) / V.s; V.cy = m[1] - (e.offsetY - V.h / 2) / V.s;
+  desenha();
+}, { passive: false });
+
+function toque(px, py) {
+  const m = mundo(px, py), lat = -m[1] / N.MY, lon = m[0] / N.MX;
+  if (S.modo && S.modo.tipo === 'mover') {
+    S.cor[S.modo.id] = [lat, lon];
+    grava('rota:correcoes', S.cor);
+    modo(null);
+    toast('Pino corrigido. Vale também nos próximos dias.');
+    recalcula();
+    return;
+  }
+  if (S.modo && S.modo.tipo === 'aqui') {
+    S.est.partida = { lat, lon, origem: 'toque' };
+    salva(); modo(null); recalcula();
+    return;
+  }
+  let melhor = null, dm = 26;
+  S.ordem.forEach((id) => {
+    const pos = posicao(S.porId.get(id));
+    if (!pos) return;
+    const t = tela.apply(null, proj(pos.lat, pos.lon)), d = Math.hypot(t[0] - px, t[1] - py);
+    if (d < dm) { dm = d; melhor = id; }
+  });
+  if (melhor) {
+    S.sel = melhor;
+    render();
+    const li = document.querySelector('li.pt[data-id="' + CSS.escape(melhor) + '"]');
+    if (li) li.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+}
+
+/* ---------- abrir: retoma a planilha de hoje, se houver ---------- */
+const guardada = ler('rota:planilha', null);
+if (guardada && guardada.data === hoje() && Array.isArray(guardada.linhas)) abre(guardada.linhas, guardada.nome);
+
+if ('serviceWorker' in navigator && !dentroDoClaude() && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+}
+</script>
+</body>
+</html>
