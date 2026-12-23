@@ -1,11 +1,10 @@
-/* Guarda a pagina, o mapa e as bibliotecas para funcionar sem internet.
+/* Guarda a pagina, o mapa e a biblioteca de planilha para funcionar sem internet.
    Pagina e codigo: busca na rede primeiro (correcao chega na hora), cache se a rede falhar.
-   Mapa, icones e biblioteca: cache primeiro e atualiza por tras (economiza dados). */
-const VERSAO = 'rota-v2';
+   Mapa, icones e biblioteca de planilha: cache primeiro e atualiza por tras (economiza dados).
+   Tudo mora no mesmo site: nada vem de fora. */
+const VERSAO = 'rota-v3';
 const ARQUIVOS = ['./', './index.html', './nucleo.js', './worker.js', './ruas.json', './manifest.webmanifest',
-  './icone-192.png', './icone-512.png',
-  'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'];
-const DE_FORA = ['https://cdnjs.cloudflare.com/'];
+  './icone-192.png', './icone-512.png', './xlsx.full.min.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
@@ -18,29 +17,35 @@ self.addEventListener('activate', (e) => {
 });
 
 function guarda(cache, req, resp) {
-  if (resp && (resp.ok || resp.type === 'opaque')) cache.put(req, resp.clone());
+  if (resp && resp.ok) cache.put(req, resp.clone());
   return resp;
+}
+
+// sem copia guardada e sem rede: devolve o erro da rede em vez de uma resposta vazia
+function semNada(req) {
+  return fetch(req);
 }
 
 function redePrimeiro(cache, req) {
   const tempo = new Promise((res) => setTimeout(res, 4000));
   const rede = fetch(req).then((r) => guarda(cache, req, r));
+  rede.catch(() => {});
   return Promise.race([rede, tempo.then(() => null)])
     .then((r) => r || cache.match(req, { ignoreSearch: true }).then((g) => g || rede))
-    .catch(() => cache.match(req, { ignoreSearch: true }));
+    .catch(() => cache.match(req, { ignoreSearch: true }).then((g) => g || semNada(req)));
 }
 
-function cachePrimeiro(cache, req, nosso) {
-  return cache.match(req, { ignoreSearch: nosso }).then((g) => {
-    const rede = fetch(req).then((r) => guarda(cache, req, r)).catch(() => g);
+function cachePrimeiro(cache, req) {
+  return cache.match(req, { ignoreSearch: true }).then((g) => {
+    const rede = fetch(req).then((r) => guarda(cache, req, r));
+    rede.catch(() => {});
     return g || rede;
   });
 }
 
 self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return;
   const url = new URL(e.request.url);
-  const nosso = e.request.url.startsWith(self.registration.scope);
-  if (e.request.method !== 'GET' || (!nosso && !DE_FORA.some((p) => e.request.url.startsWith(p)))) return;
-  const codigo = nosso && (/\/$|\.(html|js|webmanifest)$/.test(url.pathname));
-  e.respondWith(caches.open(VERSAO).then((cache) => (codigo ? redePrimeiro(cache, e.request) : cachePrimeiro(cache, e.request, nosso))));
+  const codigo = /\/$|\.(html|js|webmanifest)$/.test(url.pathname) && !/xlsx\.full\.min\.js$/.test(url.pathname);
+  e.respondWith(caches.open(VERSAO).then((cache) => (codigo ? redePrimeiro(cache, e.request) : cachePrimeiro(cache, e.request))));
 });

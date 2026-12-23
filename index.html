@@ -6,7 +6,7 @@
 <title>Rota de entregas</title>
 <meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
 <meta name="theme-color" content="#06222e">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="icone-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -119,7 +119,7 @@ footer{font-size:13px;color:var(--soft);padding:10px 14px}
 </nav>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="xlsx.full.min.js"></script>
 <script src="nucleo.js"></script>
 <script>
 {
@@ -188,11 +188,21 @@ const mapaPronto = fetch('ruas.json').then((r) => {
 }).catch((e) => { $('carregandoMapa').textContent = 'Não consegui carregar o mapa de ruas: ' + e.message; });
 
 /* ---------- planilha ---------- */
+// a biblioteca mora junto com o app; se a primeira carga falhou, tenta de novo antes de desistir
+function carregaXlsx() {
+  return new Promise((ok) => {
+    const sc = document.createElement('script');
+    sc.src = 'xlsx.full.min.js';
+    sc.onload = sc.onerror = () => ok();
+    document.head.appendChild(sc);
+  });
+}
 $('arquivo').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
-  if (!window.XLSX) { toast('A biblioteca de planilha não carregou. Confira a internet e tente de novo.'); return; }
+  if (!window.XLSX) await carregaXlsx();
+  if (!window.XLSX) { toast('A biblioteca de planilha não carregou. Feche o app, abra de novo com internet e tente outra vez.'); return; }
   try {
     const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: 'string' }) : XLSX.read(await f.arrayBuffer(), { type: 'array' });
     const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
@@ -592,20 +602,41 @@ function desenha() {
     // caminho pelas ruas; o trecho ate a proxima entrega vai em destaque, por cima
     const trecho = (x, ant) => {
       const c = S.caminhoAte && S.caminhoAte.get(x.p.id);
+      const linha = [];
+      if (c && c.length >= 4) for (let k = 0; k < c.length; k += 2) linha.push(tela.apply(null, proj(c[k], c[k + 1])));
+      else linha.push(tela.apply(null, proj(ant.lat, ant.lon)), tela.apply(null, proj(x.pos.lat, x.pos.lon)));
       ctx.beginPath();
-      if (c && c.length >= 4) {
-        for (let k = 0; k < c.length; k += 2) { const t = tela.apply(null, proj(c[k], c[k + 1])); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); }
-      } else {
-        const a = tela.apply(null, proj(ant.lat, ant.lon)), b = tela.apply(null, proj(x.pos.lat, x.pos.lon));
-        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
-      }
+      linha.forEach((t, k) => (k ? ctx.lineTo(t[0], t[1]) : ctx.moveTo(t[0], t[1])));
       ctx.stroke();
+      return linha;
+    };
+    // setas no sentido da viagem, a cada `passo` px de tela; trecho curto ganha uma no meio
+    const setas = (linha, passo, tam) => {
+      let total = 0;
+      for (let k = 1; k < linha.length; k++) total += Math.hypot(linha[k][0] - linha[k - 1][0], linha[k][1] - linha[k - 1][1]);
+      if (total < 34) return;
+      let falta = Math.min(passo / 2, total / 2);
+      for (let k = 1; k < linha.length; k++) {
+        const ax = linha[k - 1][0], ay = linha[k - 1][1], dx = linha[k][0] - ax, dy = linha[k][1] - ay, L = Math.hypot(dx, dy);
+        if (!L) continue;
+        while (falta <= L) {
+          ctx.save();
+          ctx.translate(ax + dx * falta / L, ay + dy * falta / L); ctx.rotate(Math.atan2(dy, dx));
+          ctx.beginPath(); ctx.moveTo(tam, 0); ctx.lineTo(-tam * 0.7, tam * 0.85); ctx.lineTo(-tam * 0.7, -tam * 0.85); ctx.closePath();
+          ctx.fill(); ctx.restore();
+          falta += passo;
+        }
+        falta -= L;
+      }
     };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = cor('--ink'); ctx.globalAlpha = 0.55; ctx.lineWidth = 3;
-    for (let k = pts.length - 1; k >= 1; k--) trecho(pts[k], pts[k - 1].pos);
-    ctx.globalAlpha = 1; ctx.strokeStyle = cor('--acc'); ctx.lineWidth = 5;
-    trecho(pts[0], inicio);
+    const resto = [];
+    for (let k = pts.length - 1; k >= 1; k--) resto.push(trecho(pts[k], pts[k - 1].pos));
+    ctx.globalAlpha = 0.85; ctx.fillStyle = cor('--ink');
+    resto.forEach((l) => setas(l, 70, 6));
+    ctx.globalAlpha = 1; ctx.strokeStyle = cor('--acc'); ctx.fillStyle = cor('--acc'); ctx.lineWidth = 5;
+    setas(trecho(pts[0], inicio), 45, 8);
   }
   for (let k = pts.length - 1; k >= 0; k--) {
     const x = pts[k], t = tela.apply(null, proj(x.pos.lat, x.pos.lon)), r = k === 0 ? 15 : 12;
