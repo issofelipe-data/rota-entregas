@@ -1,16 +1,21 @@
 /* Calculo pesado fora da tela: conferencia de pinos e rota. */
 importScripts('nucleo.js');
 
-let idx = null;
+let carregando = null;
 const cache = new Map();
 
-async function indice() {
-  if (idx) return idx;
-  const r = await fetch('ruas.json');
-  if (!r.ok) throw new Error('nao consegui carregar o mapa de ruas (' + r.status + ')');
-  idx = self.Nucleo.indiceRuas(await r.json());
-  self.Nucleo.grafo(idx);
-  return idx;
+function indice() {
+  if (!carregando) {
+    carregando = fetch('ruas.json').then(function (r) {
+      if (!r.ok) throw new Error('nao consegui carregar o mapa de ruas (' + r.status + ')');
+      return r.json();
+    }).then(function (ruas) {
+      const idx = self.Nucleo.indiceRuas(ruas);
+      self.Nucleo.grafo(idx);
+      return idx;
+    }).catch(function (e) { carregando = null; throw e; });
+  }
+  return carregando;
 }
 
 self.onmessage = async function (ev) {

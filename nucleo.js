@@ -63,7 +63,7 @@
     const s = String(endereco == null ? '' : endereco).trim();
     let m = s.match(/^([^,]+?),\s*(?:n[º°o.]*\s*)?(\d+[a-z]?|s\s*\/\s*n)\b/i);
     if (!m) m = s.match(/^(.+?)[.,]?\s+n[º°o.]*\s*(\d+)/i);
-    if (!m) m = s.match(/^([^\d,]+?)[\s,]+(\d+)/);
+    if (!m) m = s.split(',')[0].match(/^(.*?\D)\s+(\d+[a-z]?)\s*$/i); // "Rua 7 de Setembro 100": ultimo numero
     const rua = (m ? m[1] : s.split(',')[0]).replace(/[.\s]+$/, '').trim();
     const bruto = m ? m[2] : null;
     const numero = bruto && /^\d/.test(bruto) ? bruto.toLowerCase() : null;
@@ -570,7 +570,7 @@
   function destinoMaps(ponto, conferencia, correcao) {
     if (correcao) return correcao[0].toFixed(7) + ',' + correcao[1].toFixed(7);
     const st = conferencia && conferencia.status;
-    if (st && st !== 'ok') {
+    if ((st && st !== 'ok') || ponto.lat == null || ponto.lon == null) {
       const partes = [ponto.enderecoTexto];
       if (ponto.bairro) partes.push(ponto.bairro);
       partes.push(CIDADE);

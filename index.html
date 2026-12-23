@@ -6,6 +6,8 @@
 <title>Rota de entregas</title>
 <meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
 <meta name="theme-color" content="#06222e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="icone-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{color-scheme:light dark;
@@ -117,7 +119,7 @@ footer{font-size:13px;color:var(--soft);padding:10px 14px}
 </nav>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="nucleo.js"></script>
 <script>
 {
@@ -192,21 +194,29 @@ $('arquivo').addEventListener('change', async (e) => {
   if (!f) return;
   if (!window.XLSX) { toast('A biblioteca de planilha não carregou. Confira a internet e tente de novo.'); return; }
   try {
-    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: 'string' }) : XLSX.read(await f.arrayBuffer(), { type: 'array' });
     const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
-    grava('rota:planilha', { data: hoje(), nome: f.name, linhas });
-    await abre(linhas, f.name);
+    await abre(linhas, f.name, true);
   } catch (err) { toast('Não consegui ler essa planilha: ' + err.message); }
 });
 
-async function abre(linhas, nome) {
+async function abre(linhas, nome, gravar) {
   const pacotes = N.lePlanilha(linhas);
   if (!pacotes.length) { toast('Não achei pacotes nessa planilha.'); return; }
+  if (gravar) grava('rota:planilha', { data: hoje(), nome, linhas });
   const pontos = N.agrupa(pacotes);
-  S.dia = 'rota:' + hoje() + ':' + (pacotes[0].at || nome);
-  S.est = Object.assign({ entregues: [], naoDeu: [], ignorados: [], partida: null, sacos: true, maiorDezena: 0 }, ler(S.dia, {}));
+  const dia = 'rota:' + hoje() + ':' + (pacotes[0].at || nome);
+  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: true, maiorDezena: 0 };
+  // mesma rota do dia ja aberta: o que esta na memoria vale mais (o celular pode nao guardar)
+  const anterior = S.dia === dia && S.est ? S.est : ler(dia, {});
+  S.calcId++;
+  S.ordem = []; S.trechos = []; S.trechoDe = new Map(); S.pegos = new Set(); S.partidaUsada = null; S.sel = null; S.metros = 0;
+  S.dia = dia;
+  S.est = Object.assign(padrao, anterior);
   S.pontos = pontos;
   S.porId = new Map(pontos.map((p) => [p.id, p]));
+  // estado antigo sem codigos de pacote: deriva dos enderecos entregues
+  if (!anterior.tns) S.est.entregues.forEach((id) => { const p = S.porId.get(id); if (p) p.pacotes.forEach((x) => S.est.tns.push(x.tn)); });
   $('sacos').checked = S.est.sacos;
   $('vazio').classList.add('oculto');
   $('app').classList.remove('oculto');
@@ -235,8 +245,20 @@ function posicao(p) {
   if (p.lat != null) return { lat: p.lat, lon: p.lon };
   return null;
 }
-function ativos() { return S.pontos.filter((p) => !S.est.entregues.includes(p.id) && !S.est.naoDeu.includes(p.id)); }
-function destino(p) { return N.destinoMaps(p, ignorado(p) ? { status: 'ok' } : S.conf.get(p.id), S.cor[p.id]); }
+/* um endereco segue ativo enquanto tiver pacote nao entregue (pacote novo no mesmo endereco volta para a rota) */
+function ativo(p) {
+  if (S.est.naoDeu.includes(p.id)) return false;
+  const feitos = new Set(S.est.tns);
+  return p.pacotes.some((x) => !feitos.has(x.tn));
+}
+function ativos() { return S.pontos.filter(ativo); }
+function visiveis() { return S.ordem.filter((id) => { const p = S.porId.get(id); return p && ativo(p); }); }
+function destino(p) {
+  if (S.cor[p.id]) return N.destinoMaps(p, null, S.cor[p.id]);
+  const pos = posicao(p);
+  if (suspeito(p) || !pos) return N.destinoMaps(p, { status: 'texto' });
+  return N.destinoMaps(p, null, [pos.lat, pos.lon]);
+}
 function complementos(p) {
   const c = new Set();
   p.pacotes.forEach((x) => { const t = x.endereco.split(',').slice(2).join(',').trim(); if (t) c.add(t); });
@@ -244,10 +266,24 @@ function complementos(p) {
 }
 
 /* ---------- rota ---------- */
+/* so um calculo por vez: pedidos que chegam no meio viram um so, feito no fim */
 async function recalcula() {
+  if (S.rodando) { S.denovo = true; return; }
+  S.rodando = true;
+  try { await calculaRota(); } finally {
+    S.rodando = false;
+    if (S.denovo) { S.denovo = false; recalcula(); }
+  }
+}
+
+function ordemShopee(lista) {
+  return lista.slice().sort((a, b) => (a.p.seq || 1e9) - (b.p.seq || 1e9)).map((x) => x.p.id);
+}
+
+async function calculaRota() {
   const lista = ativos().map((p) => ({ p, pos: posicao(p) }));
   const com = lista.filter((x) => x.pos), sem = lista.filter((x) => !x.pos);
-  if (!com.length) { S.ordem = sem.map((x) => x.p.id); S.trechos = []; S.metros = 0; render(); return; }
+  if (!com.length) { S.ordem = sem.map((x) => x.p.id); S.trechoDe = new Map(); S.metros = 0; render(); return; }
   let partida = S.est.partida;
   if (!partida) {
     const prim = com.slice().sort((a, b) => (a.p.seq || 1e9) - (b.p.seq || 1e9))[0];
@@ -262,41 +298,57 @@ async function recalcula() {
       pontos: com.map((x) => ({ id: x.p.id, lat: x.pos.lat, lon: x.pos.lon, dezena: x.p.dezena }))
     });
     if (meu !== S.calcId) return;
-    S.ordem = r.ordem.slice(1).map((i) => com[i - 1].p.id).concat(sem.map((x) => x.p.id));
-    S.trechos = r.trechos;
+    const ids = r.ordem.slice(1).map((i) => com[i - 1].p.id);
+    S.ordem = ids.concat(sem.map((x) => x.p.id));
+    S.trechoDe = new Map(ids.map((id, k) => [id, r.trechos[k]]));
     S.metros = r.metros;
     S.pegos = new Set((r.pegos || []).map((i) => com[i - 1].p.id));
     S.partidaUsada = partida;
   } catch (err) {
-    if (meu === S.calcId) toast('Erro no cálculo: ' + err.message);
+    if (meu !== S.calcId) return;
+    // sem mapa ou sem calculo: pelo menos a ordem da Shopee
+    S.ordem = ordemShopee(com).concat(sem.map((x) => x.p.id));
+    S.trechoDe = new Map(); S.metros = 0; S.pegos = new Set();
+    toast('Não consegui calcular a rota (' + err.message + '). Mostrando a ordem da Shopee.');
   }
   if (meu === S.calcId) render();
 }
 
 function menorDezenaRestante() {
   let m = Infinity;
-  ativos().forEach((p) => { if (p.dezena != null && p.dezena >= S.est.maiorDezena && !S.pegos.has(p.id)) m = Math.min(m, p.dezena); });
+  ativos().forEach((p) => {
+    if (p.dezena != null && posicao(p) && p.dezena >= S.est.maiorDezena && !S.pegos.has(p.id)) m = Math.min(m, p.dezena);
+  });
   return m;
 }
 
 function marca(id, lista) {
   const p = S.porId.get(id);
-  if (!p) return;
+  if (!p || !ativo(p)) return;
   S.desfazer = JSON.stringify(S.est);
-  if (lista === 'entregues' && p.dezena != null && p.dezena <= menorDezenaRestante()) {
-    S.est.maiorDezena = Math.max(S.est.maiorDezena, p.dezena);
+  if (lista === 'entregues') {
+    if (p.dezena != null && p.dezena <= menorDezenaRestante()) S.est.maiorDezena = Math.max(S.est.maiorDezena, p.dezena);
+    if (!S.est.entregues.includes(id)) S.est.entregues.push(id);
+    p.pacotes.forEach((x) => { if (!S.est.tns.includes(x.tn)) S.est.tns.push(x.tn); });
+  } else {
+    S.est.naoDeu.push(id);
   }
-  S.est[lista].push(id);
   const pos = posicao(p);
   if (pos) S.est.partida = { lat: pos.lat, lon: pos.lon, origem: 'entrega', id };
   salva();
   toast((lista === 'entregues' ? 'Entregue: ' : 'Não deu: ') + p.enderecoTexto, true);
+  render();
   recalcula();
 }
 function tira(lista, id) {
   S.desfazer = JSON.stringify(S.est);
   S.est[lista] = S.est[lista].filter((x) => x !== id);
+  if (lista === 'entregues') {
+    const p = S.porId.get(id);
+    if (p) { const tns = new Set(p.pacotes.map((x) => x.tn)); S.est.tns = S.est.tns.filter((t) => !tns.has(t)); }
+  }
   salva();
+  render();
   recalcula();
 }
 
@@ -338,10 +390,10 @@ function render() {
     return '<div class="aviso" data-id="' + esc(p.id) + '"><h3>Pino suspeito: ' + esc(p.enderecoTexto) + '</h3><p>' +
       esc(linhaParadas(p)) + '. ' + esc(textoAviso(p)) + '</p><div class="bts">' +
       (c.naRua ? '<button data-a="rua">Usar a rua escrita</button>' : '') +
-      '<button data-a="mover">Mover no mapa</button><button data-a="ignorar">Pino está certo</button></div></div>';
+      '<button data-a="mover">Mover no mapa</button>' + (c.status !== 'sem_pino' ? '<button data-a="ignorar">Pino está certo</button>' : '') + '</div></div>';
   }).join('');
 
-  $('lista').innerHTML = S.ordem.map((id, k) => {
+  $('lista').innerHTML = visiveis().map((id, k) => {
     const p = S.porId.get(id);
     const tags = [];
     if (p.dezena != null) tags.push('<span class="tag">saco ' + p.dezena + '-' + (p.dezena + 9) + '</span>');
@@ -349,7 +401,8 @@ function render() {
     if (S.cor[id]) tags.push('<span class="tag ok">pino corrigido</span>');
     if (suspeito(p)) tags.push('<span class="tag bad">pino suspeito</span>');
     if (!posicao(p)) tags.push('<span class="tag bad">sem pino</span>');
-    const dist = S.trechos[k] != null ? ' · a ' + (S.trechos[k] < 1000 ? Math.round(S.trechos[k]) + ' m' : km(S.trechos[k])) : '';
+    const tr = S.trechoDe && S.trechoDe.get(id);
+    const dist = tr != null ? ' · a ' + (tr < 1000 ? Math.round(tr) + ' m' : km(tr)) : '';
     const comp = complementos(p);
     return '<li class="pt' + (S.sel === id ? ' sel' : '') + '" data-id="' + esc(id) + '"><span class="n">' + (k + 1) + '</span><div>' +
       '<p class="end">' + esc(p.enderecoTexto) + '</p><p class="meta">' + esc(linhaParadas(p) + dist) + '</p>' +
@@ -365,7 +418,7 @@ function render() {
   $('sumOk').textContent = 'Entregues (' + ok.length + ')';
   $('listaOk').innerHTML = ok.map((p) => '<li data-id="' + esc(p.id) + '"><span>' + esc(p.enderecoTexto) + '</span><button data-a="volta">Desfazer</button></li>').join('');
 
-  const prox = S.ordem.slice(0, 10).map((id) => destino(S.porId.get(id)));
+  const prox = visiveis().slice(0, 10).map((id) => destino(S.porId.get(id)));
   const bt = $('btMaps');
   if (prox.length) { bt.href = N.linksMaps(prox)[0]; bt.classList.remove('oculto'); } else bt.classList.add('oculto');
   desenha();
@@ -531,7 +584,7 @@ function desenha() {
     const t = tela.apply(null, proj(pos.lat, pos.lon));
     ctx.fillStyle = cor('--rua'); ctx.beginPath(); ctx.arc(t[0], t[1], 4, 0, 7); ctx.fill();
   });
-  const pts = S.ordem.map((id) => { const p = S.porId.get(id); return { p, pos: posicao(p) }; }).filter((x) => x.pos);
+  const pts = visiveis().map((id) => { const p = S.porId.get(id); return { p, pos: posicao(p) }; }).filter((x) => x.pos);
   const inicio = S.partidaUsada;
   if (inicio && pts.length) {
     ctx.strokeStyle = cor('--ink'); ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
@@ -616,7 +669,7 @@ function toque(px, py) {
     return;
   }
   let melhor = null, dm = 26;
-  S.ordem.forEach((id) => {
+  visiveis().forEach((id) => {
     const pos = posicao(S.porId.get(id));
     if (!pos) return;
     const t = tela.apply(null, proj(pos.lat, pos.lon)), d = Math.hypot(t[0] - px, t[1] - py);
