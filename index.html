@@ -7,9 +7,6 @@
 <meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
 <meta name="theme-color" content="#06222e">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;
  --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#4a6873,#9fc3cf);
@@ -17,9 +14,9 @@
  --rua:light-dark(#a9c3cc,#2f5a6a);--acc:#ff2e7e;--bad:#e8132f;--ok:light-dark(#0b7a55,#3fd29b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,.n{font-family:"Space Grotesk",Inter,sans-serif}
-button,label.bt,a.bt{font:600 16px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,.n{font-family:inherit;font-weight:700;letter-spacing:-.01em}
+button,label.bt,a.bt{font:600 16px/1 system-ui,"Segoe UI",Roboto,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);
  background:var(--panel);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none}
 button:focus-visible,a:focus-visible,label.bt:focus-within{outline:3px solid var(--acc);outline-offset:2px}
 .pri{background:var(--ink);color:var(--bg)}
@@ -511,7 +508,7 @@ function desenha() {
     });
     ctx.stroke();
     if (V.s > 1.5) {
-      ctx.fillStyle = cor('--soft'); ctx.font = '11px Inter, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = cor('--soft'); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
       const vistos = new Set();
       S.idx.linhas.forEach((l, e) => {
         const nome = S.idx.ruas.nomes[S.idx.ruas.arestas[e][4]];
@@ -549,7 +546,7 @@ function desenha() {
     ctx.beginPath(); ctx.arc(t[0], t[1], r, 0, 7); ctx.fill();
     if (S.sel === x.p.id) { ctx.strokeStyle = cor('--acc'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(t[0], t[1], r + 4, 0, 7); ctx.stroke(); }
     ctx.fillStyle = (k === 0 || suspeito(x.p)) ? '#fff' : cor('--bg');
-    ctx.font = '700 12px "Space Grotesk", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(k + 1), t[0], t[1] + 1);
   }
   if (inicio) {
