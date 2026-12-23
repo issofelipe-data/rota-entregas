@@ -115,7 +115,7 @@ footer{font-size:13px;color:var(--soft);padding:10px 14px}
 </main>
 <nav id="barra" class="oculto">
  <a class="bt pri" id="btMaps" href="#" target="_blank" rel="noopener">Abrir próximos 10 no Maps</a>
- <label class="sw"><input type="checkbox" id="sacos" checked> Sacos</label>
+ <label class="sw"><input type="checkbox" id="sacos"> Sacos</label>
 </nav>
 <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
 
@@ -216,7 +216,7 @@ async function abre(linhas, nome, gravar) {
   if (gravar) grava('rota:planilha', { data: hoje(), nome, linhas });
   const pontos = N.agrupa(pacotes);
   const dia = 'rota:' + hoje() + ':' + (pacotes[0].at || nome);
-  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: true, maiorDezena: 0 };
+  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: false, maiorDezena: 0 };
   // mesma rota do dia ja aberta: o que esta na memoria vale mais (o celular pode nao guardar)
   const anterior = S.dia === dia && S.est ? S.est : ler(dia, {});
   S.calcId++;
