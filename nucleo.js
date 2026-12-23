@@ -91,7 +91,7 @@
       return i >= 0 ? i : padrao;
     }
     return {
-      seq: acha('sequence', 1), parada: acha('stop', 2), tn: acha('spx tn', 3),
+      at: acha('at id', 0), seq: acha('sequence', 1), parada: acha('stop', 2), tn: acha('spx tn', 3),
       endereco: acha('destination address', 4), bairro: acha('bairro', 5), cep: acha('zipcode', 7),
       lat: acha('latitude', 8), lon: acha('longitude', 9)
     };
@@ -106,6 +106,7 @@
       const tn = r[c.tn] == null ? '' : String(r[c.tn]).trim();
       if (!tn) continue;
       pacotes.push({
+        at: String(r[c.at] == null ? '' : r[c.at]).trim(),
         tn: tn, parada: paraInteiro(r[c.parada]), seq: paraInteiro(r[c.seq]),
         endereco: String(r[c.endereco] == null ? '' : r[c.endereco]).trim(),
         bairro: String(r[c.bairro] == null ? '' : r[c.bairro]).trim(),
@@ -369,18 +370,30 @@
     return dist;
   }
 
-  /* locais[0] = partida; devolve matriz dirigida em metros */
-  function matriz(locais, idx) {
+  /* locais[0] = partida; devolve matriz dirigida em metros.
+     cache (Map opcional) guarda encaixe e Dijkstra por coordenada, para refazer a rota rapido. */
+  function matriz(locais, idx, cache) {
     const adj = grafo(idx);
-    const enc = locais.map(function (p) { return encaixa(p.lat, p.lon, idx); });
+    const info = locais.map(function (p) {
+      const k = p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
+      let c = cache && cache.get(k);
+      if (!c) {
+        const e = encaixa(p.lat, p.lon, idx);
+        let dist = null;
+        if (e) {
+          const f = [[e.b, e.dB]];
+          if (e.dupla) f.push([e.a, e.dA]);
+          dist = dijkstra(adj, f);
+        }
+        c = { enc: e, dist: dist };
+        if (cache) cache.set(k, c);
+      }
+      return c;
+    });
+    const enc = info.map(function (c) { return c.enc; });
     return locais.map(function (pi, i) {
       const ei = enc[i], linha = new Float64Array(locais.length);
-      let dist = null;
-      if (ei) {
-        const f = [[ei.b, ei.dB]];
-        if (ei.dupla) f.push([ei.a, ei.dA]);
-        dist = dijkstra(adj, f);
-      }
+      const dist = info[i].dist;
       locais.forEach(function (pj, j) {
         if (i === j) return;
         const ej = enc[j], reta = metros(pi.lat, pi.lon, pj.lat, pj.lon);
@@ -500,16 +513,52 @@
     return { ordem: r, metros: c };
   }
 
+  /* Regra dos sacos com bom senso: entrega de dezena futura que fica no caminho
+     (desvio ate `limite` metros) e economiza distancia e feita na passagem.
+     O ponto antecipado fica livre da regra. */
+  function pegaNoCaminho(M, r, dz, limite) {
+    dz = dz.slice();
+    const pegos = [];
+    let mudou = true;
+    while (mudou) {
+      mudou = false;
+      for (let j = 2; j < r.length && !mudou; j++) {
+        const v = r[j];
+        if (dz[v] == null) continue;
+        const ant = r[j - 1], prox = j + 1 < r.length ? r[j + 1] : -1;
+        const ganho = M[ant][v] + (prox >= 0 ? M[v][prox] - M[ant][prox] : 0);
+        for (let i = 1; i < j && !mudou; i++) {
+          const x = r[i - 1], y = r[i];
+          const extra = M[x][v] + M[v][y] - M[x][y];
+          if (extra <= limite && extra < ganho - 1) {
+            r = r.slice(0, i).concat([v], r.slice(i, j), r.slice(j + 1));
+            dz[v] = null; pegos.push(v); mudou = true;
+          }
+        }
+      }
+    }
+    return { ordem: r, dz: dz, pegos: pegos };
+  }
+
   /* rota aberta a partir do local 0; devolve indices de M */
   function otimiza(M, dz, opcoes) {
     const o = opcoes || {};
-    if (M.length <= 2) return { ordem: M.length === 2 ? [0, 1] : [0], metros: M.length === 2 ? M[0][1] : 0 };
+    if (M.length <= 2) return { ordem: M.length === 2 ? [0, 1] : [0], metros: M.length === 2 ? M[0][1] : 0, pegos: [] };
     const rnd = sorteio(o.semente || 11);
     let melhor = null;
     const recomecos = o.recomecos || 30;
     for (let k = 0; k < recomecos; k++) {
       const r = melhora(M, constroi(M, dz, k === 0 ? function () { return 0; } : rnd), dz);
       if (!melhor || r.metros < melhor.metros) melhor = r;
+    }
+    melhor.pegos = [];
+    const limite = o.pegaNoCaminho == null ? 80 : o.pegaNoCaminho;
+    if (limite > 0 && dz.some(function (d) { return d != null; })) {
+      const p = pegaNoCaminho(M, melhor.ordem, dz, limite);
+      if (p.pegos.length) {
+        const r = melhora(M, p.ordem, p.dz);
+        if (r.metros < melhor.metros) { r.pegos = p.pegos; melhor = r; }
+      }
     }
     return melhor;
   }
@@ -542,8 +591,26 @@
     return links;
   }
 
+  /* ---------- pedidos da tela (usado pelo worker e, sem worker, pela propria pagina) ---------- */
+
+  function atende(msg, idx, cache) {
+    if (msg.tipo === 'conferir') {
+      return { conf: msg.pontos.map(function (p) { return conferePino(p, idx); }) };
+    }
+    if (msg.tipo === 'rota') {
+      if (cache && cache.size > 400) cache.clear();
+      const locais = [msg.partida].concat(msg.pontos.map(function (p) { return { lat: p.lat, lon: p.lon }; }));
+      const M = matriz(locais, idx, cache);
+      const dz = dezenasDaRota(msg.pontos, { sacos: !!msg.sacos, soltos: new Set(msg.soltos || []) });
+      const r = otimiza(M, dz, { recomecos: msg.recomecos || 30, pegaNoCaminho: msg.pegaNoCaminho });
+      const trechos = r.ordem.slice(1).map(function (v, k) { return M[r.ordem[k]][v]; });
+      return { ordem: r.ordem, metros: r.metros, trechos: trechos, pegos: r.pegos };
+    }
+    throw new Error('pedido desconhecido: ' + msg.tipo);
+  }
+
   const Nucleo = {
-    A_PE_M: A_PE_M, grafo: grafo, encaixa: encaixa, matriz: matriz, soltos: soltos,
+    atende: atende, A_PE_M: A_PE_M, grafo: grafo, encaixa: encaixa, matriz: matriz, soltos: soltos,
     dezenasDaRota: dezenasDaRota, valida: valida, custoRota: custoRota, otimiza: otimiza,
     destinoMaps: destinoMaps, linksMaps: linksMaps,
     RAIO_SUSPEITO_M: RAIO_SUSPEITO_M, RAIO_SN_M: RAIO_SN_M, FATOR_RUA: FATOR_RUA, RETANGULO: RETANGULO,
