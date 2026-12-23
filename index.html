@@ -13,7 +13,7 @@
 :root{color-scheme:light dark;
  --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#4a6873,#9fc3cf);
  --panel:light-dark(#ffffff,#0c3242);--line:light-dark(#b9d6e0,#1e4d5f);--map:light-dark(#f4fbfd,#0a2a37);
- --rua:light-dark(#a9c3cc,#2f5a6a);--acc:#ff2e7e;--bad:#e8132f;--ok:light-dark(#0b7a55,#3fd29b)}
+ --rua:light-dark(#a9c3cc,#2f5a6a);--acc:#ff2e7e;--bad:#e8132f;--ok:light-dark(#0b7a55,#3fd29b);--eu:light-dark(#1a62e8,#5c9bff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
@@ -93,6 +93,7 @@ footer{font-size:13px;color:var(--soft);padding:10px 14px}
    <canvas id="mapa" aria-label="Mapa da rota"></canvas>
    <div id="modo"><span id="modoTxt"></span><button id="modoSair">Cancelar</button></div>
    <div id="flut">
+    <button id="btSeguir" title="Seguir minha posição ao vivo" aria-pressed="false">Seguir</button>
     <button id="btGps" title="Usar meu GPS como partida">GPS</button>
     <button id="btAqui" title="Marcar no mapa onde estou">Estou aqui</button>
     <button id="btCentro" title="Mostrar a rota inteira">Ver tudo</button>
@@ -458,7 +459,7 @@ $('listaOk').addEventListener('click', (e) => { const li = e.target.closest('li'
 $('sacos').addEventListener('change', (e) => { S.est.sacos = e.target.checked; salva(); recalcula(); });
 $('btAqui').addEventListener('click', () => modo({ tipo: 'aqui' }, 'Toque no mapa onde você está'));
 $('modoSair').addEventListener('click', () => modo(null));
-$('btCentro').addEventListener('click', () => { verTudo(); desenha(); });
+$('btCentro').addEventListener('click', () => { paraDeSeguir(); verTudo(); desenha(); });
 $('btCopiar').addEventListener('click', async () => {
   const t = JSON.stringify(S.cor);
   $('txtCor').value = t;
@@ -514,11 +515,69 @@ function pegaGps(silencioso) {
     recalcula();
   }, (err) => { if (!silencioso) semGps(err); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 }
-$('btGps').addEventListener('click', () => pegaGps(false));
+$('btGps').addEventListener('click', () => { pegaGps(false); ligaAoVivo(); });
 function gpsAutomatico() {
-  if (S.est.partida || !navigator.permissions) return;
-  navigator.permissions.query({ name: 'geolocation' }).then((s) => { if (s.state === 'granted') pegaGps(true); }).catch(() => {});
+  if (!navigator.permissions) return;
+  navigator.permissions.query({ name: 'geolocation' }).then((s) => {
+    if (s.state !== 'granted') return;
+    if (!S.est.partida) pegaGps(true);
+    ligaAoVivo();
+  }).catch(() => {});
 }
+
+/* ---------- posicao ao vivo ---------- */
+// AO.quer: o Felipe pediu o ao vivo (volta sozinho quando a tela acende de novo)
+const AO = { pos: null, id: null, quer: false, seguir: false, trava: null };
+function ligaAoVivo() {
+  if (!navigator.geolocation || dentroDoClaude()) return;
+  AO.quer = true;
+  if (AO.id !== null || document.hidden) return;
+  AO.id = navigator.geolocation.watchPosition((p) => {
+    const c = p.coords;
+    AO.pos = { lat: c.latitude, lon: c.longitude, prec: c.accuracy, rumo: c.heading, vel: c.speed };
+    if (AO.seguir) centraNoCarro();
+    desenha();
+  }, (err) => {
+    if (err.code !== 1) return; // sinal fraco ou demora: o celular tenta de novo sozinho
+    desligaAoVivo(); AO.quer = false; paraDeSeguir(); semGps(err);
+  }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+}
+function desligaAoVivo() {
+  if (AO.id !== null) navigator.geolocation.clearWatch(AO.id);
+  AO.id = null;
+}
+function centraNoCarro() {
+  if (!AO.pos) return;
+  const q = proj(AO.pos.lat, AO.pos.lon);
+  V.cx = q[0]; V.cy = q[1];
+}
+// tela acesa enquanto segue: dirigindo, o celular nao pode apagar
+async function travaTela() {
+  if (!AO.seguir || AO.trava || !navigator.wakeLock || document.hidden) return;
+  try { AO.trava = await navigator.wakeLock.request('screen'); AO.trava.addEventListener('release', () => { AO.trava = null; }); } catch (e) { AO.trava = null; }
+}
+function seguir() {
+  if (!navigator.geolocation || dentroDoClaude()) { semGps(); return; }
+  AO.seguir = true;
+  $('btSeguir').setAttribute('aria-pressed', 'true'); $('btSeguir').classList.add('pri');
+  ligaAoVivo();
+  V.s = Math.max(V.s, 1.5);
+  if (AO.pos) { centraNoCarro(); desenha(); } else toast('Procurando sua posição…');
+  travaTela();
+}
+function paraDeSeguir() {
+  if (!AO.seguir) return;
+  AO.seguir = false;
+  $('btSeguir').setAttribute('aria-pressed', 'false'); $('btSeguir').classList.remove('pri');
+  if (AO.trava) AO.trava.release().catch(() => {});
+}
+$('btSeguir').addEventListener('click', () => (AO.seguir ? paraDeSeguir() : seguir()));
+// tela apagada ou app em segundo plano: larga o GPS para poupar bateria; volta ao acender
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { desligaAoVivo(); return; }
+  if (AO.quer) ligaAoVivo();
+  travaTela();
+});
 
 /* ---------- desenho do mapa ---------- */
 const cv = $('mapa'), ctx = cv.getContext('2d');
@@ -555,6 +614,7 @@ function centraEm(id) {
   const p = S.porId.get(id), pos = p && posicao(p);
   if (!pos) return;
   const q = proj(pos.lat, pos.lon);
+  paraDeSeguir();
   V.cx = q[0]; V.cy = q[1]; V.s = Math.max(V.s, 1.2);
   desenha();
 }
@@ -589,7 +649,7 @@ function desenha() {
       });
     }
   }
-  if (!S.est) return;
+  if (!S.est) { desenhaEu(); return; }
   S.est.entregues.forEach((id) => {
     const p = S.porId.get(id), pos = p && posicao(p);
     if (!pos) return;
@@ -652,6 +712,27 @@ function desenha() {
     ctx.fillStyle = cor('--ok'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(t[0], t[1], 8, 0, 7); ctx.fill(); ctx.stroke();
   }
+  desenhaEu();
+}
+
+// ponto azul: onde o celular esta agora; circulo claro = margem de erro do GPS; bico = para onde anda
+function desenhaEu() {
+  if (!AO.pos) return;
+  const t = tela.apply(null, proj(AO.pos.lat, AO.pos.lon)), azul = cor('--eu');
+  const raio = (AO.pos.prec || 0) * V.s;
+  if (raio > 12) {
+    ctx.globalAlpha = 0.15; ctx.fillStyle = azul;
+    ctx.beginPath(); ctx.arc(t[0], t[1], Math.min(raio, 2000), 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  if (AO.pos.rumo !== null && AO.pos.rumo !== undefined && !isNaN(AO.pos.rumo) && AO.pos.vel > 1) {
+    ctx.save(); ctx.translate(t[0], t[1]); ctx.rotate(AO.pos.rumo * Math.PI / 180);
+    ctx.fillStyle = azul; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(8, -6); ctx.lineTo(-8, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = azul; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(t[0], t[1], 9, 0, 7); ctx.fill(); ctx.stroke();
 }
 
 /* ---------- toque e gestos no mapa ---------- */
@@ -676,7 +757,7 @@ cv.addEventListener('pointermove', (e) => {
     V.cy = gesto.meio[1] - ((a.y + b.y) / 2 - V.h / 2) / V.s;
   } else if (!gesto.pinca) {
     const dx = e.offsetX - gesto.x0, dy = e.offsetY - gesto.y0;
-    if (Math.hypot(dx, dy) > 8) gesto.moveu = true;
+    if (Math.hypot(dx, dy) > 8) { gesto.moveu = true; paraDeSeguir(); }
     V.cx = gesto.cx - dx / V.s; V.cy = gesto.cy - dy / V.s;
   }
   desenha();
