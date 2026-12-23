@@ -323,8 +323,42 @@
     return idx.adj;
   }
 
+  /* ---------- ruas fechadas pelo Felipe ("aqui nao passa carro") ----------
+     a chave e a posicao das duas pontas da aresta: continua valendo se o mapa for refeito */
+  function chaveAresta(idx, e) {
+    const a = idx.ruas.arestas[e];
+    const p = [a[0], a[1]].map(function (i) { return idx.lat[i].toFixed(6) + ',' + idx.lon[i].toFixed(6); }).sort();
+    return p[0] + '|' + p[1];
+  }
+
+  function arestasDasChaves(idx, chaves) {
+    if (!idx.porChave) {
+      idx.porChave = new Map();
+      idx.ruas.arestas.forEach(function (_, e) {
+        const k = chaveAresta(idx, e);
+        if (!idx.porChave.has(k)) idx.porChave.set(k, []);
+        idx.porChave.get(k).push(e);
+      });
+    }
+    const out = [];
+    (chaves || []).forEach(function (k) { (idx.porChave.get(k) || []).forEach(function (e) { out.push(e); }); });
+    return out;
+  }
+
+  /* aplica a lista de ruas fechadas; devolve true se mudou (o cache de Dijkstra fica velho) */
+  function fechaRuas(idx, chaves) {
+    const marca = (chaves || []).slice().sort().join(';');
+    if ((idx.marcaFechadas || '') === marca) return false;
+    idx.marcaFechadas = marca;
+    const lista = arestasDasChaves(idx, chaves);
+    idx.fechada = lista.length ? new Uint8Array(idx.ruas.arestas.length) : null;
+    lista.forEach(function (e) { idx.fechada[e] = 1; });
+    return true;
+  }
+
   function encaixa(lat, lon, idx) {
-    const r = maisPerto(idx, lat, lon, null, 3000);
+    const fechada = idx.fechada;
+    const r = maisPerto(idx, lat, lon, fechada ? function (e) { return !fechada[e]; } : null, 3000);
     if (!r) return null;
     const l = idx.linhas[r.aresta];
     let total = 0, ate = 0;
@@ -339,7 +373,7 @@
   }
 
   /* devolve distancia e, por no, a ligacao (indice de adj) usada para chegar nele; -1 = partida */
-  function dijkstra(adj, fontes) {
+  function dijkstra(adj, fontes, fechada) {
     const dist = new Float64Array(adj.n).fill(Infinity);
     const prev = new Int32Array(adj.n).fill(-1);
     const hd = [], hv = [];
@@ -368,6 +402,7 @@
       if (hd.length) { hd[0] = ud; hv[0] = uv; desce(0); }
       if (d > dist[v]) continue;
       for (let k = adj.ini[v]; k < adj.ini[v + 1]; k++) {
+        if (fechada && fechada[adj.aresta[k]]) continue;
         const w = adj.para[k], nd = d + adj.custo[k];
         if (nd < dist[w]) { dist[w] = nd; prev[w] = k; poe(nd, w); }
       }
@@ -387,7 +422,7 @@
         if (e) {
           const f = [[e.b, e.dB]];
           if (e.dupla) f.push([e.a, e.dA]);
-          d = dijkstra(adj, f);
+          d = dijkstra(adj, f, idx.fechada);
         }
         c = { enc: e, dist: d && d.dist, prev: d && d.prev };
         if (cache) cache.set(k, c);
@@ -641,6 +676,7 @@
       return { conf: msg.pontos.map(function (p) { return conferePino(p, idx); }) };
     }
     if (msg.tipo === 'rota') {
+      if (fechaRuas(idx, msg.fechadas) && cache) cache.clear();
       if (cache && cache.size > 400) cache.clear();
       const locais = [msg.partida].concat(msg.pontos.map(function (p) { return { lat: p.lat, lon: p.lon }; }));
       const info = prepara(locais, idx, cache);
@@ -658,7 +694,7 @@
   }
 
   const Nucleo = {
-    atende: atende, A_PE_M: A_PE_M, prepara: prepara, caminho: caminho, grafo: grafo, encaixa: encaixa, matriz: matriz, soltos: soltos,
+    atende: atende, A_PE_M: A_PE_M, prepara: prepara, chaveAresta: chaveAresta, arestasDasChaves: arestasDasChaves, fechaRuas: fechaRuas, caminho: caminho, grafo: grafo, encaixa: encaixa, matriz: matriz, soltos: soltos,
     dezenasDaRota: dezenasDaRota, valida: valida, custoRota: custoRota, otimiza: otimiza,
     destinoMaps: destinoMaps, linksMaps: linksMaps,
     RAIO_SUSPEITO_M: RAIO_SUSPEITO_M, RAIO_SN_M: RAIO_SN_M, FATOR_RUA: FATOR_RUA, RETANGULO: RETANGULO,

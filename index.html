@@ -96,6 +96,7 @@ footer{font-size:13px;color:var(--soft);padding:10px 14px}
     <button id="btSeguir" title="Seguir minha posição ao vivo" aria-pressed="false">Seguir</button>
     <button id="btGps" title="Usar meu GPS como partida">GPS</button>
     <button id="btAqui" title="Marcar no mapa onde estou">Estou aqui</button>
+    <button id="btFechar" title="Marcar rua onde carro não passa">Rua fechada</button>
     <button id="btCentro" title="Mostrar a rota inteira">Ver tudo</button>
    </div>
   </div>
@@ -144,6 +145,7 @@ function grava(k, v) {
 function hoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function salva() { if (S.dia) grava(S.dia, S.est); }
 S.cor = ler('rota:correcoes', {});
+S.fechadas = ler('rota:fechadas', []);
 
 /* ---------- calculo (worker; sem worker, aqui mesmo) ---------- */
 let W = null, seq = 0;
@@ -305,7 +307,7 @@ async function calculaRota() {
   status('Calculando rota…');
   try {
     const r = await calc({
-      tipo: 'rota', partida: { lat: partida.lat, lon: partida.lon }, sacos: S.est.sacos, soltos,
+      tipo: 'rota', partida: { lat: partida.lat, lon: partida.lon }, sacos: S.est.sacos, soltos, fechadas: S.fechadas,
       pontos: com.map((x) => ({ id: x.p.id, lat: x.pos.lat, lon: x.pos.lon, dezena: x.p.dezena }))
     });
     if (meu !== S.calcId) return;
@@ -458,6 +460,23 @@ $('listaNao').addEventListener('click', (e) => { const li = e.target.closest('li
 $('listaOk').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('entregues', li.dataset.id); });
 $('sacos').addEventListener('change', (e) => { S.est.sacos = e.target.checked; salva(); recalcula(); });
 $('btAqui').addEventListener('click', () => modo({ tipo: 'aqui' }, 'Toque no mapa onde você está'));
+$('btFechar').addEventListener('click', () => {
+  paraDeSeguir();
+  modo({ tipo: 'fechar' }, 'Toque na rua onde carro não passa. Toque de novo para liberar.', 'Pronto');
+});
+// marca ou libera a rua tocada; vale para todos os dias
+function alternaRua(px, py) {
+  if (!S.idx) return;
+  if (V.s < 0.8) { toast('Aproxime mais o mapa para escolher a rua certa.'); return; }
+  const m = mundo(px, py), r = N.maisPerto(S.idx, -m[1] / N.MY, m[0] / N.MX, null, 200);
+  if (!r || r.metros * V.s > 30) { toast('Toque em cima de uma rua.'); return; }
+  const k = N.chaveAresta(S.idx, r.aresta), nome = N.nomeDaAresta(S.idx, r.aresta), i = S.fechadas.indexOf(k);
+  if (i >= 0) { S.fechadas.splice(i, 1); toast(nome + ': liberada.'); }
+  else { S.fechadas.push(k); toast(nome + ': fechada para carro. Vale nos próximos dias.'); }
+  grava('rota:fechadas', S.fechadas);
+  desenha();
+  recalcula();
+}
 $('modoSair').addEventListener('click', () => modo(null));
 $('btCentro').addEventListener('click', () => { paraDeSeguir(); verTudo(); desenha(); });
 $('btCopiar').addEventListener('click', async () => {
@@ -476,10 +495,11 @@ $('btColar').addEventListener('click', () => {
   } catch (e) { toast('Esse texto não é um backup de correções.'); }
 });
 
-function modo(m, texto) {
+function modo(m, texto, botao) {
   S.modo = m;
   $('modo').classList.toggle('on', !!m);
   $('modoTxt').textContent = texto || '';
+  $('modoSair').textContent = botao || 'Cancelar';
 }
 
 let toastTimer = null;
@@ -632,6 +652,14 @@ function desenha() {
       l.forEach((i, k) => { const t = tela(S.idx.x[i], -S.idx.y[i]); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); });
     });
     ctx.stroke();
+    // ruas que o Felipe marcou como "aqui nao passa carro": tracejado vermelho
+    const fech = N.arestasDasChaves(S.idx, S.fechadas);
+    if (fech.length) {
+      ctx.save(); ctx.strokeStyle = cor('--bad'); ctx.lineWidth = Math.max(3, Math.min(6, V.s * 4)); ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      fech.forEach((e) => S.idx.linhas[e].forEach((i, k) => { const t = tela(S.idx.x[i], -S.idx.y[i]); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); }));
+      ctx.stroke(); ctx.restore();
+    }
     if (V.s > 1.5) {
       ctx.fillStyle = cor('--soft'); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
       const vistos = new Set();
@@ -789,6 +817,7 @@ function toque(px, py) {
     recalcula();
     return;
   }
+  if (S.modo && S.modo.tipo === 'fechar') { alternaRua(px, py); return; }
   if (S.modo && S.modo.tipo === 'aqui') {
     S.est.partida = { lat, lon, origem: 'toque' };
     salva(); modo(null); recalcula();
