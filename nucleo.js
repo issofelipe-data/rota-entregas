@@ -300,7 +300,252 @@
     return { status: 'ok', metros: Math.round(melhor.r.metros), ruaDoPino: ruaDoPino, pin: pin, naRua: naRua };
   }
 
+  /* ---------- grafo, encaixe e matriz de distancias por rua ---------- */
+
+  const A_PE_M = 50; // pontos mais perto que isso: vale estacionar e ir a pe
+
+  function grafo(idx) {
+    if (idx.adj) return idx.adj;
+    const n = idx.ruas.n, ar = idx.ruas.arestas;
+    const ini = new Int32Array(n + 1);
+    ar.forEach(function (a) { ini[a[0] + 1]++; if (!a[3]) ini[a[1] + 1]++; });
+    for (let i = 0; i < n; i++) ini[i + 1] += ini[i];
+    const para = new Int32Array(ini[n]), custo = new Float64Array(ini[n]), pos = ini.slice(0, n);
+    ar.forEach(function (a) {
+      para[pos[a[0]]] = a[1]; custo[pos[a[0]]++] = a[2];
+      if (!a[3]) { para[pos[a[1]]] = a[0]; custo[pos[a[1]]++] = a[2]; }
+    });
+    idx.adj = { n: n, ini: ini, para: para, custo: custo };
+    return idx.adj;
+  }
+
+  function encaixa(lat, lon, idx) {
+    const r = maisPerto(idx, lat, lon, null, 3000);
+    if (!r) return null;
+    const l = idx.linhas[r.aresta];
+    let total = 0, ate = 0;
+    for (let s = 0; s + 1 < l.length; s++) {
+      const d = Math.hypot(idx.x[l[s + 1]] - idx.x[l[s]], idx.y[l[s + 1]] - idx.y[l[s]]);
+      if (s < r.seg) ate += d; else if (s === r.seg) ate += d * r.t;
+      total += d;
+    }
+    const a = idx.ruas.arestas[r.aresta], frac = total ? ate / total : 0;
+    return { aresta: r.aresta, a: a[0], b: a[1], dupla: a[3] === 0, frac: frac,
+      dA: frac * a[2], dB: (1 - frac) * a[2], metros: r.metros, lat: r.lat, lon: r.lon };
+  }
+
+  function dijkstra(adj, fontes) {
+    const dist = new Float64Array(adj.n).fill(Infinity);
+    const hd = [], hv = [];
+    function sobe(i) {
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (hd[p] <= hd[i]) break;
+        [hd[p], hd[i]] = [hd[i], hd[p]]; [hv[p], hv[i]] = [hv[i], hv[p]]; i = p;
+      }
+    }
+    function desce(i) {
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < hd.length && hd[l] < hd[m]) m = l;
+        if (r < hd.length && hd[r] < hd[m]) m = r;
+        if (m === i) break;
+        [hd[m], hd[i]] = [hd[i], hd[m]]; [hv[m], hv[i]] = [hv[i], hv[m]]; i = m;
+      }
+    }
+    function poe(d, v) { hd.push(d); hv.push(v); sobe(hd.length - 1); }
+    fontes.forEach(function (f) { if (f[1] < dist[f[0]]) { dist[f[0]] = f[1]; poe(f[1], f[0]); } });
+    while (hd.length) {
+      const d = hd[0], v = hv[0];
+      const ud = hd.pop(), uv = hv.pop();
+      if (hd.length) { hd[0] = ud; hv[0] = uv; desce(0); }
+      if (d > dist[v]) continue;
+      for (let k = adj.ini[v]; k < adj.ini[v + 1]; k++) {
+        const w = adj.para[k], nd = d + adj.custo[k];
+        if (nd < dist[w]) { dist[w] = nd; poe(nd, w); }
+      }
+    }
+    return dist;
+  }
+
+  /* locais[0] = partida; devolve matriz dirigida em metros */
+  function matriz(locais, idx) {
+    const adj = grafo(idx);
+    const enc = locais.map(function (p) { return encaixa(p.lat, p.lon, idx); });
+    return locais.map(function (pi, i) {
+      const ei = enc[i], linha = new Float64Array(locais.length);
+      let dist = null;
+      if (ei) {
+        const f = [[ei.b, ei.dB]];
+        if (ei.dupla) f.push([ei.a, ei.dA]);
+        dist = dijkstra(adj, f);
+      }
+      locais.forEach(function (pj, j) {
+        if (i === j) return;
+        const ej = enc[j], reta = metros(pi.lat, pi.lon, pj.lat, pj.lon);
+        let c = Infinity;
+        if (dist && ej) {
+          c = dist[ej.a] + ej.dA;
+          if (ej.dupla) c = Math.min(c, dist[ej.b] + ej.dB);
+          if (ej.aresta === ei.aresta) {
+            if (ej.frac >= ei.frac) c = Math.min(c, ej.dA - ei.dA);
+            if (ei.dupla) c = Math.min(c, Math.abs(ej.dA - ei.dA));
+          }
+        }
+        if (!isFinite(c)) c = reta * FATOR_RUA;
+        if (reta < A_PE_M) c = Math.min(c, reta);
+        linha[j] = c;
+      });
+      return linha;
+    });
+  }
+
+  /* ---------- ordem da rota ---------- */
+
+  function soltos(pontos, maiorDezenaEntregue) {
+    const s = new Set();
+    pontos.forEach(function (p) { if (p.dezena != null && p.dezena < (maiorDezenaEntregue || 0)) s.add(p.id); });
+    return s;
+  }
+
+  /* dezena que vale na regra dos sacos para cada local (0 = partida, i+1 = pontos[i]) */
+  function dezenasDaRota(pontos, opcoes) {
+    const sl = opcoes.soltos || new Set();
+    return [null].concat(pontos.map(function (p) {
+      return opcoes.sacos && p.dezena != null && !sl.has(p.id) ? p.dezena : null;
+    }));
+  }
+
+  function valida(r, dz) {
+    let ult = 0;
+    for (let i = 0; i < r.length; i++) {
+      const d = dz[r[i]];
+      if (d == null) continue;
+      if (d < ult) return false;
+      ult = d;
+    }
+    return true;
+  }
+
+  function custoRota(M, r) {
+    let c = 0;
+    for (let i = 0; i + 1 < r.length; i++) c += M[r[i]][r[i + 1]];
+    return c;
+  }
+
+  function sorteio(semente) {
+    let a = semente >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function constroi(M, dz, rnd) {
+    const r = [0], resta = new Set();
+    for (let i = 1; i < M.length; i++) resta.add(i);
+    let atual = 0;
+    while (resta.size) {
+      let menor = Infinity;
+      resta.forEach(function (v) { if (dz[v] != null && dz[v] < menor) menor = dz[v]; });
+      const cand = [];
+      resta.forEach(function (v) { if (dz[v] == null || dz[v] === menor) cand.push(v); });
+      cand.sort(function (a, b) { return M[atual][a] - M[atual][b]; });
+      const v = cand[Math.min(cand.length - 1, Math.floor(rnd() * rnd() * 3))];
+      r.push(v); resta.delete(v); atual = v;
+    }
+    return r;
+  }
+
+  function melhora(M, r, dz) {
+    let c = custoRota(M, r), mudou = true;
+    while (mudou) {
+      mudou = false;
+      const m = r.length, F = new Float64Array(m), B = new Float64Array(m);
+      for (let k = 1; k < m; k++) { F[k] = F[k - 1] + M[r[k - 1]][r[k]]; B[k] = B[k - 1] + M[r[k]][r[k - 1]]; }
+      dois: for (let i = 1; i < m - 1; i++) {
+        for (let j = i + 1; j < m; j++) {
+          let d = M[r[i - 1]][r[j]] - M[r[i - 1]][r[i]] + (B[j] - B[i]) - (F[j] - F[i]);
+          if (j + 1 < m) d += M[r[i]][r[j + 1]] - M[r[j]][r[j + 1]];
+          if (d > -1e-6) continue;
+          const nr = r.slice(0, i).concat(r.slice(i, j + 1).reverse(), r.slice(j + 1));
+          if (!valida(nr, dz)) continue;
+          r = nr; c = custoRota(M, r); mudou = true;
+          break dois;
+        }
+      }
+      if (mudou) continue;
+      ou: for (let len = 1; len <= 3; len++) {
+        for (let i = 1; i + len <= r.length; i++) {
+          const s0 = r[i], s1 = r[i + len - 1], ant = r[i - 1], prox = i + len < r.length ? r[i + len] : -1;
+          const tira = prox >= 0 ? M[ant][prox] - M[ant][s0] - M[s1][prox] : -M[ant][s0];
+          const resto = r.slice(0, i).concat(r.slice(i + len));
+          for (let p = 1; p <= resto.length; p++) {
+            if (p === i) continue;
+            const x = resto[p - 1], y = p < resto.length ? resto[p] : -1;
+            const poe = y >= 0 ? M[x][s0] + M[s1][y] - M[x][y] : M[x][s0];
+            if (tira + poe > -1e-6) continue;
+            const nr = resto.slice(0, p).concat(r.slice(i, i + len), resto.slice(p));
+            if (!valida(nr, dz)) continue;
+            r = nr; c = custoRota(M, r); mudou = true;
+            break ou;
+          }
+        }
+      }
+    }
+    return { ordem: r, metros: c };
+  }
+
+  /* rota aberta a partir do local 0; devolve indices de M */
+  function otimiza(M, dz, opcoes) {
+    const o = opcoes || {};
+    if (M.length <= 2) return { ordem: M.length === 2 ? [0, 1] : [0], metros: M.length === 2 ? M[0][1] : 0 };
+    const rnd = sorteio(o.semente || 11);
+    let melhor = null;
+    const recomecos = o.recomecos || 30;
+    for (let k = 0; k < recomecos; k++) {
+      const r = melhora(M, constroi(M, dz, k === 0 ? function () { return 0; } : rnd), dz);
+      if (!melhor || r.metros < melhor.metros) melhor = r;
+    }
+    return melhor;
+  }
+
+  /* ---------- Google Maps ---------- */
+
+  const CIDADE = 'Governador Valadares - MG';
+
+  function destinoMaps(ponto, conferencia, correcao) {
+    if (correcao) return correcao[0].toFixed(7) + ',' + correcao[1].toFixed(7);
+    const st = conferencia && conferencia.status;
+    if (st && st !== 'ok') {
+      const partes = [ponto.enderecoTexto];
+      if (ponto.bairro) partes.push(ponto.bairro);
+      partes.push(CIDADE);
+      if (ponto.cep) partes.push(ponto.cep);
+      return encodeURIComponent(partes.join(', '));
+    }
+    return ponto.lat.toFixed(7) + ',' + ponto.lon.toFixed(7);
+  }
+
+  function linksMaps(destinos) {
+    const links = [];
+    for (let i = 0; i < destinos.length; i += 10) {
+      const bloco = destinos.slice(i, i + 10), fim = bloco.pop();
+      let url = 'https://www.google.com/maps/dir/?api=1&destination=' + fim + '&travelmode=driving';
+      if (bloco.length) url += '&waypoints=' + bloco.join('%7C');
+      links.push(url);
+    }
+    return links;
+  }
+
   const Nucleo = {
+    A_PE_M: A_PE_M, grafo: grafo, encaixa: encaixa, matriz: matriz, soltos: soltos,
+    dezenasDaRota: dezenasDaRota, valida: valida, custoRota: custoRota, otimiza: otimiza,
+    destinoMaps: destinoMaps, linksMaps: linksMaps,
     RAIO_SUSPEITO_M: RAIO_SUSPEITO_M, RAIO_SN_M: RAIO_SN_M, FATOR_RUA: FATOR_RUA, RETANGULO: RETANGULO,
     normaliza: normaliza, nucleoNome: nucleoNome, nomesBatem: nomesBatem, separaEndereco: separaEndereco,
     lePlanilha: lePlanilha, metros: metros, dentroDaArea: dentroDaArea, dezenaDe: dezenaDe, agrupa: agrupa,
