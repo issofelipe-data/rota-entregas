@@ -127,6 +127,8 @@ footer{font-size:13px;color:var(--soft);padding:10px 14px}
 <script>
 {
 const N = window.Nucleo;
+// nucleo.js nao chegou (sinal caiu no meio do download): avisa em vez de erro tecnico
+const APP_INCOMPLETO = 'O app não terminou de baixar (sinal fraco). Feche o app e abra de novo.';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const km = (m) => (m / 1000).toFixed(1).replace('.', ',') + ' km';
@@ -189,7 +191,7 @@ const mapaPronto = fetch('ruas.json').then((r) => {
   });
   $('carregandoMapa').textContent = '';
   desenha();
-}).catch((e) => { $('carregandoMapa').textContent = 'Não consegui carregar o mapa de ruas: ' + e.message; });
+}).catch((e) => { $('carregandoMapa').textContent = N ? 'Não consegui carregar o mapa de ruas: ' + e.message : APP_INCOMPLETO; });
 
 /* ---------- planilha ---------- */
 // a biblioteca mora junto com o app; se a primeira carga falhou, tenta de novo antes de desistir
@@ -205,6 +207,7 @@ $('arquivo').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
+  if (!N) { toast(APP_INCOMPLETO); return; }
   if (!window.XLSX) await carregaXlsx();
   if (!window.XLSX) { toast('A biblioteca de planilha não carregou. Feche o app, abra de novo com internet e tente outra vez.'); return; }
   try {
@@ -848,7 +851,7 @@ function toque(px, py) {
 
 /* ---------- abrir: retoma a planilha de hoje, se houver ---------- */
 const guardada = ler('rota:planilha', null);
-if (guardada && guardada.data === hoje() && Array.isArray(guardada.linhas)) abre(guardada.linhas, guardada.nome);
+if (N && guardada && guardada.data === hoje() && Array.isArray(guardada.linhas)) abre(guardada.linhas, guardada.nome);
 
 if ('serviceWorker' in navigator && !dentroDoClaude() && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});

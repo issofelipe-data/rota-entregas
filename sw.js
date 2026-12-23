@@ -2,7 +2,7 @@
    Pagina e codigo: busca na rede primeiro (correcao chega na hora), cache se a rede falhar.
    Mapa, icones e biblioteca de planilha: cache primeiro e atualiza por tras (economiza dados).
    Tudo mora no mesmo site: nada vem de fora. */
-const VERSAO = 'rota-v3';
+const VERSAO = 'rota-v4';
 const ARQUIVOS = ['./', './index.html', './nucleo.js', './worker.js', './ruas.json', './manifest.webmanifest',
   './icone-192.png', './icone-512.png', './xlsx.full.min.js'];
 
@@ -26,9 +26,16 @@ function semNada(req) {
   return fetch(req);
 }
 
+// so vale resposta da rede que chegou inteira: com sinal fraco o corpo pode cortar no meio
+// e o codigo chegaria pela metade; nesse caso falha aqui e a copia guardada entra no lugar
+function inteira(r) {
+  if (!r.ok) throw new Error('rede respondeu ' + r.status);
+  return r.clone().arrayBuffer().then(() => r);
+}
+
 function redePrimeiro(cache, req) {
   const tempo = new Promise((res) => setTimeout(res, 4000));
-  const rede = fetch(req).then((r) => guarda(cache, req, r));
+  const rede = fetch(req).then(inteira).then((r) => guarda(cache, req, r));
   rede.catch(() => {});
   return Promise.race([rede, tempo.then(() => null)])
     .then((r) => r || cache.match(req, { ignoreSearch: true }).then((g) => g || rede))
