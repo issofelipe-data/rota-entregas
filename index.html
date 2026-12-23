@@ -65,7 +65,7 @@ summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:p
 details ul{list-style:none;padding:0;margin:0 0 10px}details li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
 details li button{min-height:36px;font-size:14px;padding:0 10px}
 textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;background:var(--map);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px}
-.linha{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.linha{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.zerar{color:var(--bad);border-color:var(--bad)}
 footer{font-size:13px;color:var(--soft);padding:10px 14px}
 #toast{position:fixed;left:14px;right:14px;bottom:84px;z-index:9;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px;display:none;gap:10px;align-items:center;font-size:15px}
 #toast.on{display:flex}#toast span{flex:1}#toast button{background:transparent;color:var(--bg);border-color:var(--bg);min-height:38px}
@@ -111,6 +111,7 @@ footer{font-size:13px;color:var(--soft);padding:10px 14px}
     <div class="linha"><button id="btCopiar">Copiar correções</button><button id="btColar">Colar correções</button></div>
     <textarea id="txtCor" aria-label="Correções em texto"></textarea>
    </details>
+   <div class="linha" style="margin:14px"><button id="btZerar" class="zerar">Zerar esta lista</button></div>
    <footer>Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas.</footer>
   </div>
  </div>
@@ -493,6 +494,13 @@ $('btColar').addEventListener('click', () => {
     toast(n + ' correções guardadas.');
     if (S.pontos.length) recalcula();
   } catch (e) { toast('Esse texto não é um backup de correções.'); }
+});
+/* zera o progresso desta lista e volta para a tela de abrir planilha; correcoes e ruas fechadas ficam */
+$('btZerar').addEventListener('click', () => {
+  if (!S.dia) return;
+  if (!confirm('Zerar esta lista? Entregues, "Não deu" e partida voltam ao começo. Correções de pino e ruas fechadas continuam.')) return;
+  try { localStorage.removeItem(S.dia); localStorage.removeItem('rota:planilha'); } catch (e) {}
+  location.reload();
 });
 
 function modo(m, texto, botao) {
