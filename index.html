@@ -210,7 +210,7 @@ async function abre(linhas, nome, gravar) {
   // mesma rota do dia ja aberta: o que esta na memoria vale mais (o celular pode nao guardar)
   const anterior = S.dia === dia && S.est ? S.est : ler(dia, {});
   S.calcId++;
-  S.ordem = []; S.trechos = []; S.trechoDe = new Map(); S.pegos = new Set(); S.partidaUsada = null; S.sel = null; S.metros = 0;
+  S.ordem = []; S.trechos = []; S.trechoDe = new Map(); S.caminhoAte = new Map(); S.pegos = new Set(); S.partidaUsada = null; S.sel = null; S.metros = 0;
   S.dia = dia;
   S.est = Object.assign(padrao, anterior);
   S.pontos = pontos;
@@ -301,6 +301,7 @@ async function calculaRota() {
     const ids = r.ordem.slice(1).map((i) => com[i - 1].p.id);
     S.ordem = ids.concat(sem.map((x) => x.p.id));
     S.trechoDe = new Map(ids.map((id, k) => [id, r.trechos[k]]));
+    S.caminhoAte = new Map(ids.map((id, k) => [id, r.caminhos ? r.caminhos[k] : null]));
     S.metros = r.metros;
     S.pegos = new Set((r.pegos || []).map((i) => com[i - 1].p.id));
     S.partidaUsada = partida;
@@ -308,6 +309,7 @@ async function calculaRota() {
     if (meu !== S.calcId) return;
     // sem mapa ou sem calculo: pelo menos a ordem da Shopee
     S.ordem = ordemShopee(com).concat(sem.map((x) => x.p.id));
+    S.caminhoAte = new Map();
     S.trechoDe = new Map(); S.metros = 0; S.pegos = new Set();
     toast('Não consegui calcular a rota (' + err.message + '). Mostrando a ordem da Shopee.');
   }
@@ -587,11 +589,23 @@ function desenha() {
   const pts = visiveis().map((id) => { const p = S.porId.get(id); return { p, pos: posicao(p) }; }).filter((x) => x.pos);
   const inicio = S.partidaUsada;
   if (inicio && pts.length) {
-    ctx.strokeStyle = cor('--ink'); ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
-    ctx.beginPath();
-    let t = tela.apply(null, proj(inicio.lat, inicio.lon)); ctx.moveTo(t[0], t[1]);
-    pts.forEach((x) => { t = tela.apply(null, proj(x.pos.lat, x.pos.lon)); ctx.lineTo(t[0], t[1]); });
-    ctx.stroke(); ctx.setLineDash([]);
+    // caminho pelas ruas; o trecho ate a proxima entrega vai em destaque, por cima
+    const trecho = (x, ant) => {
+      const c = S.caminhoAte && S.caminhoAte.get(x.p.id);
+      ctx.beginPath();
+      if (c && c.length >= 4) {
+        for (let k = 0; k < c.length; k += 2) { const t = tela.apply(null, proj(c[k], c[k + 1])); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); }
+      } else {
+        const a = tela.apply(null, proj(ant.lat, ant.lon)), b = tela.apply(null, proj(x.pos.lat, x.pos.lon));
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+      }
+      ctx.stroke();
+    };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = cor('--ink'); ctx.globalAlpha = 0.55; ctx.lineWidth = 3;
+    for (let k = pts.length - 1; k >= 1; k--) trecho(pts[k], pts[k - 1].pos);
+    ctx.globalAlpha = 1; ctx.strokeStyle = cor('--acc'); ctx.lineWidth = 5;
+    trecho(pts[0], inicio);
   }
   for (let k = pts.length - 1; k >= 0; k--) {
     const x = pts[k], t = tela.apply(null, proj(x.pos.lat, x.pos.lon)), r = k === 0 ? 15 : 12;

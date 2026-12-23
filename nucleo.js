@@ -311,12 +311,15 @@
     const ini = new Int32Array(n + 1);
     ar.forEach(function (a) { ini[a[0] + 1]++; if (!a[3]) ini[a[1] + 1]++; });
     for (let i = 0; i < n; i++) ini[i + 1] += ini[i];
-    const para = new Int32Array(ini[n]), custo = new Float64Array(ini[n]), pos = ini.slice(0, n);
-    ar.forEach(function (a) {
-      para[pos[a[0]]] = a[1]; custo[pos[a[0]]++] = a[2];
-      if (!a[3]) { para[pos[a[1]]] = a[0]; custo[pos[a[1]]++] = a[2]; }
+    const m = ini[n];
+    const para = new Int32Array(m), de = new Int32Array(m), custo = new Float64Array(m);
+    const aresta = new Int32Array(m), direto = new Uint8Array(m), pos = ini.slice(0, n);
+    function poe(u, v, e, dir, c) { const k = pos[u]++; para[k] = v; de[k] = u; custo[k] = c; aresta[k] = e; direto[k] = dir; }
+    ar.forEach(function (a, e) {
+      poe(a[0], a[1], e, 1, a[2]);
+      if (!a[3]) poe(a[1], a[0], e, 0, a[2]);
     });
-    idx.adj = { n: n, ini: ini, para: para, custo: custo };
+    idx.adj = { n: n, ini: ini, para: para, de: de, custo: custo, aresta: aresta, direto: direto };
     return idx.adj;
   }
 
@@ -331,12 +334,14 @@
       total += d;
     }
     const a = idx.ruas.arestas[r.aresta], frac = total ? ate / total : 0;
-    return { aresta: r.aresta, a: a[0], b: a[1], dupla: a[3] === 0, frac: frac,
+    return { aresta: r.aresta, a: a[0], b: a[1], dupla: a[3] === 0, frac: frac, seg: r.seg,
       dA: frac * a[2], dB: (1 - frac) * a[2], metros: r.metros, lat: r.lat, lon: r.lon };
   }
 
+  /* devolve distancia e, por no, a ligacao (indice de adj) usada para chegar nele; -1 = partida */
   function dijkstra(adj, fontes) {
     const dist = new Float64Array(adj.n).fill(Infinity);
+    const prev = new Int32Array(adj.n).fill(-1);
     const hd = [], hv = [];
     function sobe(i) {
       while (i > 0) {
@@ -364,55 +369,93 @@
       if (d > dist[v]) continue;
       for (let k = adj.ini[v]; k < adj.ini[v + 1]; k++) {
         const w = adj.para[k], nd = d + adj.custo[k];
-        if (nd < dist[w]) { dist[w] = nd; poe(nd, w); }
+        if (nd < dist[w]) { dist[w] = nd; prev[w] = k; poe(nd, w); }
       }
     }
-    return dist;
+    return { dist: dist, prev: prev };
   }
 
-  /* locais[0] = partida; devolve matriz dirigida em metros.
-     cache (Map opcional) guarda encaixe e Dijkstra por coordenada, para refazer a rota rapido. */
-  function matriz(locais, idx, cache) {
+  /* encaixe e Dijkstra de cada local; cache (Map opcional) guarda por coordenada para refazer rapido */
+  function prepara(locais, idx, cache) {
     const adj = grafo(idx);
-    const info = locais.map(function (p) {
+    return locais.map(function (p) {
       const k = p.lat.toFixed(6) + ',' + p.lon.toFixed(6);
       let c = cache && cache.get(k);
       if (!c) {
         const e = encaixa(p.lat, p.lon, idx);
-        let dist = null;
+        let d = null;
         if (e) {
           const f = [[e.b, e.dB]];
           if (e.dupla) f.push([e.a, e.dA]);
-          dist = dijkstra(adj, f);
+          d = dijkstra(adj, f);
         }
-        c = { enc: e, dist: dist };
+        c = { enc: e, dist: d && d.dist, prev: d && d.prev };
         if (cache) cache.set(k, c);
       }
       return c;
     });
-    const enc = info.map(function (c) { return c.enc; });
+  }
+
+  /* custo de ir de i a j e por onde: 'a' ou 'b' (no de chegada), 'mesma' (mesma rua), 'reta' */
+  function perna(ii, ij, pi, pj) {
+    const ei = ii.enc, ej = ij.enc, reta = metros(pi.lat, pi.lon, pj.lat, pj.lon);
+    let c = Infinity, via = 'reta';
+    if (ii.dist && ej) {
+      const ca = ii.dist[ej.a] + ej.dA;
+      if (ca < c) { c = ca; via = 'a'; }
+      if (ej.dupla && ii.dist[ej.b] + ej.dB < c) { c = ii.dist[ej.b] + ej.dB; via = 'b'; }
+      if (ej.aresta === ei.aresta) {
+        if (ej.frac >= ei.frac && ej.dA - ei.dA < c) { c = ej.dA - ei.dA; via = 'mesma'; }
+        if (ei.dupla && Math.abs(ej.dA - ei.dA) < c) { c = Math.abs(ej.dA - ei.dA); via = 'mesma'; }
+      }
+    }
+    if (!isFinite(c)) { c = reta * FATOR_RUA; via = 'reta'; }
+    if (reta < A_PE_M && reta < c) { c = reta; via = 'reta'; }
+    return { c: c, via: via };
+  }
+
+  /* matriz dirigida em metros; locais[0] = partida */
+  function matriz(locais, idx, cache, info) {
+    const inf = info || prepara(locais, idx, cache);
     return locais.map(function (pi, i) {
-      const ei = enc[i], linha = new Float64Array(locais.length);
-      const dist = info[i].dist;
-      locais.forEach(function (pj, j) {
-        if (i === j) return;
-        const ej = enc[j], reta = metros(pi.lat, pi.lon, pj.lat, pj.lon);
-        let c = Infinity;
-        if (dist && ej) {
-          c = dist[ej.a] + ej.dA;
-          if (ej.dupla) c = Math.min(c, dist[ej.b] + ej.dB);
-          if (ej.aresta === ei.aresta) {
-            if (ej.frac >= ei.frac) c = Math.min(c, ej.dA - ei.dA);
-            if (ei.dupla) c = Math.min(c, Math.abs(ej.dA - ei.dA));
-          }
-        }
-        if (!isFinite(c)) c = reta * FATOR_RUA;
-        if (reta < A_PE_M) c = Math.min(c, reta);
-        linha[j] = c;
-      });
+      const linha = new Float64Array(locais.length);
+      locais.forEach(function (pj, j) { if (i !== j) linha[j] = perna(inf[i], inf[j], pi, pj).c; });
       return linha;
     });
   }
+
+  /* desenho do caminho pelas ruas de i ate j: [lat, lon, lat, lon, ...] */
+  function caminho(idx, ii, ij, pi, pj) {
+    const adj = grafo(idx), via = perna(ii, ij, pi, pj).via, ei = ii.enc, ej = ij.enc;
+    const out = [pi.lat, pi.lon];
+    function poe(k) { out.push(idx.lat[k], idx.lon[k]); }
+    if (via === 'reta' || !ei || !ej) { out.push(pj.lat, pj.lon); return arredonda(out); }
+    out.push(ei.lat, ei.lon);
+    if (via === 'mesma') {
+      const l = idx.linhas[ei.aresta];
+      if (ej.frac >= ei.frac) for (let s = ei.seg + 1; s <= ej.seg; s++) poe(l[s]);
+      else for (let s = ei.seg; s > ej.seg; s--) poe(l[s]);
+    } else {
+      const ligacoes = [];
+      let v = via === 'a' ? ej.a : ej.b, guarda = 0;
+      while (ii.prev[v] >= 0 && guarda++ < adj.n) { ligacoes.push(ii.prev[v]); v = adj.de[ii.prev[v]]; }
+      const l0 = idx.linhas[ei.aresta];
+      if (v === ei.b) for (let s = ei.seg + 1; s < l0.length; s++) poe(l0[s]);
+      else for (let s = ei.seg; s >= 0; s--) poe(l0[s]);
+      ligacoes.reverse().forEach(function (k) {
+        const l = idx.linhas[adj.aresta[k]];
+        if (adj.direto[k]) for (let s = 1; s < l.length; s++) poe(l[s]);
+        else for (let s = l.length - 2; s >= 0; s--) poe(l[s]);
+      });
+      const l1 = idx.linhas[ej.aresta];
+      if (via === 'a') for (let s = 1; s <= ej.seg; s++) poe(l1[s]);
+      else for (let s = l1.length - 2; s > ej.seg; s--) poe(l1[s]);
+    }
+    out.push(ej.lat, ej.lon, pj.lat, pj.lon);
+    return arredonda(out);
+  }
+
+  function arredonda(v) { return v.map(function (x) { return Math.round(x * 1e6) / 1e6; }); }
 
   /* ---------- ordem da rota ---------- */
 
@@ -600,17 +643,22 @@
     if (msg.tipo === 'rota') {
       if (cache && cache.size > 400) cache.clear();
       const locais = [msg.partida].concat(msg.pontos.map(function (p) { return { lat: p.lat, lon: p.lon }; }));
-      const M = matriz(locais, idx, cache);
+      const info = prepara(locais, idx, cache);
+      const M = matriz(locais, idx, null, info);
       const dz = dezenasDaRota(msg.pontos, { sacos: !!msg.sacos, soltos: new Set(msg.soltos || []) });
       const r = otimiza(M, dz, { recomecos: msg.recomecos || 30, pegaNoCaminho: msg.pegaNoCaminho });
       const trechos = r.ordem.slice(1).map(function (v, k) { return M[r.ordem[k]][v]; });
-      return { ordem: r.ordem, metros: r.metros, trechos: trechos, pegos: r.pegos };
+      const caminhos = r.ordem.slice(1).map(function (v, k) {
+        const u = r.ordem[k];
+        return caminho(idx, info[u], info[v], locais[u], locais[v]);
+      });
+      return { ordem: r.ordem, metros: r.metros, trechos: trechos, pegos: r.pegos, caminhos: caminhos };
     }
     throw new Error('pedido desconhecido: ' + msg.tipo);
   }
 
   const Nucleo = {
-    atende: atende, A_PE_M: A_PE_M, grafo: grafo, encaixa: encaixa, matriz: matriz, soltos: soltos,
+    atende: atende, A_PE_M: A_PE_M, prepara: prepara, caminho: caminho, grafo: grafo, encaixa: encaixa, matriz: matriz, soltos: soltos,
     dezenasDaRota: dezenasDaRota, valida: valida, custoRota: custoRota, otimiza: otimiza,
     destinoMaps: destinoMaps, linksMaps: linksMaps,
     RAIO_SUSPEITO_M: RAIO_SUSPEITO_M, RAIO_SN_M: RAIO_SN_M, FATOR_RUA: FATOR_RUA, RETANGULO: RETANGULO,
