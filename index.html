@@ -6,7 +6,7 @@
 <title>Rota de entregas</title>
 <meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
 <meta name="theme-color" content="#06222e">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-src https://maps.google.com https://www.google.com; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="icone-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -43,6 +43,9 @@ main{max-width:1240px;margin:0 auto;padding:0 0 120px}
 #avisos{padding:0 14px}
 .aviso{background:var(--panel);border:2px solid var(--bad);border-radius:14px;padding:12px;margin:10px 0}
 .aviso h3{margin:0 0 4px;font-size:17px}.aviso p{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.aviso .gtit{margin:0 0 4px;font-size:13px}
+.aviso .gbox{position:relative;overflow:hidden;aspect-ratio:4/3;max-width:480px;margin:0 -8px 10px;border-radius:10px;background:#e5e3df}
+.aviso .gbox iframe{position:absolute;left:0;top:0;width:400px;height:300px;border:0;transform-origin:0 0}
 .aviso .bts{display:flex;gap:8px;flex-wrap:wrap}.aviso button{font-size:14px;min-height:40px;padding:0 12px}
 #barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:2px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
 #barra a.bt{flex:1}
@@ -448,19 +451,55 @@ function textoAviso(p) {
   return 'Este endereço veio sem pino.' + (num || ' Vou mandar o Maps pelo endereço escrito.');
 }
 
+/* pino de duvida: o Google procura o endereco escrito (o mesmo texto do botao Maps) e mostra onde achou.
+   Os avisos mudam no lugar: refazer o HTML recarregaria o mapa do Google a cada entrega. */
+function linkGoogle(p) {
+  return 'https://maps.google.com/maps?q=' + N.destinoMaps(p, { status: 'texto' }) + '&hl=pt-BR&z=17&output=embed';
+}
+function poe(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } }
+function renderAvisos(at) {
+  const box = $('avisos'), quer = at.filter(suspeito), ids = new Set(quer.map((p) => p.id));
+  Array.from(box.children).forEach((el) => { if (!ids.has(el.dataset.id)) el.remove(); });
+  let cur = box.firstElementChild;
+  quer.forEach((p) => {
+    let el = cur && cur.dataset.id === p.id ? cur : null;
+    if (el) cur = cur.nextElementSibling;
+    else {
+      el = Array.from(box.children).find((x) => x.dataset.id === p.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'aviso'; el.dataset.id = p.id;
+        el.innerHTML = '<div class="txt"></div><p class="gtit">Onde o Google acha este endereço:</p>' +
+          '<div class="gbox"><iframe loading="lazy" referrerpolicy="no-referrer"></iframe></div><div class="bts"></div>';
+      }
+      box.insertBefore(el, cur);
+    }
+    const c = S.conf.get(p.id), f = el.querySelector('iframe'), src = linkGoogle(p);
+    if (f.dataset.src !== src) { f.dataset.src = src; f.title = 'Google Maps: ' + p.enderecoTexto; f.src = src; }
+    poe(el.querySelector('.txt'), '<h3>Pino suspeito: ' + esc(p.enderecoTexto) + '</h3><p>' + esc(linhaParadas(p)) + '. ' + esc(textoAviso(p)) + '</p>');
+    poe(el.querySelector('.bts'), (c.numero ? '<button data-a="num">Usar o número</button>' : '') +
+      '<button data-a="mover">Mover no mapa</button>' + (c.status !== 'sem_pino' ? '<button data-a="ignorar">Pino está certo</button>' : ''));
+  });
+  escalaGoogle();
+}
+/* abaixo de 400x300 o Google esconde o endereco do cartao: o quadro tem esse tamanho e encolhe para caber */
+function escalaGoogle() {
+  document.querySelectorAll('#avisos .gbox').forEach((b) => {
+    const w = b.clientWidth, f = b.firstElementChild;
+    if (!w) return;
+    if (w >= 400) { f.style.transform = ''; f.style.width = w + 'px'; f.style.height = w * 0.75 + 'px'; }
+    else { f.style.transform = 'scale(' + w / 400 + ')'; f.style.width = '400px'; f.style.height = '300px'; }
+  });
+}
+window.addEventListener('resize', escalaGoogle);
+
 function render() {
   const at = ativos();
   const pac = at.reduce((s, p) => s + p.pacotes.length, 0);
   status(pac ? pac + (pac > 1 ? ' pacotes' : ' pacote') + ' · ' + at.length + ' pontos · ' + km(S.metros) : 'Tudo entregue!');
   $('partida').innerHTML = S.partidaUsada ? 'Saindo de: <b>' + esc(textoPartida()) + '</b>' : '';
 
-  $('avisos').innerHTML = at.filter(suspeito).map((p) => {
-    const c = S.conf.get(p.id);
-    return '<div class="aviso" data-id="' + esc(p.id) + '"><h3>Pino suspeito: ' + esc(p.enderecoTexto) + '</h3><p>' +
-      esc(linhaParadas(p)) + '. ' + esc(textoAviso(p)) + '</p><div class="bts">' +
-      (c.numero ? '<button data-a="num">Usar o número</button>' : '') +
-      '<button data-a="mover">Mover no mapa</button>' + (c.status !== 'sem_pino' ? '<button data-a="ignorar">Pino está certo</button>' : '') + '</div></div>';
-  }).join('');
+  renderAvisos(at);
 
   $('lista').innerHTML = visiveis().map((id, k) => {
     const p = S.porId.get(id);
