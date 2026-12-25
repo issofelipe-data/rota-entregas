@@ -149,6 +149,37 @@ function hoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.
 function salva() { if (S.dia) grava(S.dia, S.est); }
 S.cor = ler('rota:correcoes', {});
 S.fechadas = ler('rota:fechadas', []);
+/* pinos bons de outros dias (rua|numero -> [lat, lon, cep, bairro]): dizem onde cada numero fica
+   na rua e ajudam a acertar o ponto de um pino suspeito. Ficam so neste celular. */
+S.bons = ler('rota:pinosBons', {});
+const MAX_BONS = 4000;
+function lembraPino(p, lat, lon) {
+  if (!p.numero) return;
+  delete S.bons[p.id];
+  S.bons[p.id] = [Math.round(lat * 1e6) / 1e6, Math.round(lon * 1e6) / 1e6, p.cep || '', p.bairro || ''];
+}
+function gravaBons() {
+  const ks = Object.keys(S.bons);
+  for (let i = 0; i < ks.length - MAX_BONS; i++) delete S.bons[ks[i]];
+  grava('rota:pinosBons', S.bons);
+}
+function refsGuardadas() {
+  return Object.keys(S.bons).map((id) => {
+    const v = S.bons[id], k = id.split('|');
+    return { ruaNorm: k[0], numero: k[1], lat: v[0], lon: v[1], cep: v[2], bairro: v[3] };
+  });
+}
+/* correcoes do antigo "Usar a rua escrita" (ponto da rua mais perto do pino errado) saem de uso;
+   ficam guardadas em rota:correcoesAntigas, nada e apagado */
+function aposentaAntigas(ids) {
+  if (!ids || !ids.length) return;
+  const velhas = ler('rota:correcoesAntigas', {});
+  ids.forEach((id) => { if (S.cor[id]) velhas[id] = S.cor[id]; delete S.cor[id]; });
+  grava('rota:correcoesAntigas', velhas);
+  grava('rota:correcoes', S.cor);
+  toast(ids.length > 1 ? ids.length + ' correções automáticas antigas saíram de uso: agora o ponto vai pelo número da casa.'
+    : 'Uma correção automática antiga saiu de uso: agora o ponto vai pelo número da casa.');
+}
 
 /* ---------- calculo (worker; sem worker, aqui mesmo) ---------- */
 let W = null, seq = 0;
@@ -240,8 +271,17 @@ async function abre(linhas, nome, gravar) {
   $('barra').classList.remove('oculto');
   status('Conferindo pinos…');
   try {
-    const r = await calc({ tipo: 'conferir', pontos: pontos.map((p) => ({ id: p.id, ruaNorm: p.ruaNorm, pinos: p.pinos })) });
+    const r = await calc({
+      tipo: 'conferir', correcoes: S.cor, refs: refsGuardadas(),
+      pontos: pontos.map((p) => ({ id: p.id, ruaNorm: p.ruaNorm, numero: p.numero, bairro: p.bairro, cep: p.cep, pinos: p.pinos }))
+    });
     S.conf = new Map(pontos.map((p, i) => [p.id, r.conf[i]]));
+    aposentaAntigas(r.antigas);
+    pontos.forEach((p, i) => {
+      const c = r.conf[i];
+      if (c.status === 'ok' && c.metros <= N.PINO_BOM_M && !S.cor[p.id]) lembraPino(p, c.pin[0], c.pin[1]);
+    });
+    gravaBons();
   } catch (err) { S.conf = new Map(); toast('Não consegui conferir os pinos: ' + err.message); }
   salva();
   redimensiona();
@@ -257,6 +297,9 @@ function posicao(p) {
   const c = S.cor[p.id];
   if (c) return { lat: c[0], lon: c[1] };
   const cf = S.conf.get(p.id);
+  // pino suspeito: onde o numero da casa cai na rua escrita, pelas entregas vizinhas
+  if (cf && cf.numero && !ignorado(p)) return { lat: cf.numero.lat, lon: cf.numero.lon };
+  // sem vizinho para comparar: so para a ordem da rota (o Maps vai pelo endereco escrito)
   if (cf && cf.status === 'longe' && cf.naRua && !ignorado(p)) return { lat: cf.naRua.lat, lon: cf.naRua.lon };
   if (cf && cf.pin) return { lat: cf.pin[0], lon: cf.pin[1] };
   if (p.lat != null) return { lat: p.lat, lon: p.lon };
@@ -271,9 +314,11 @@ function ativo(p) {
 function ativos() { return S.pontos.filter(ativo); }
 function visiveis() { return S.ordem.filter((id) => { const p = S.porId.get(id); return p && ativo(p); }); }
 function destino(p) {
-  if (S.cor[p.id]) return N.destinoMaps(p, null, S.cor[p.id]);
+  const c = S.cor[p.id];
+  // tocado no mapa: vai na coordenada; aceito pelo numero: o Google acha pelo endereco escrito
+  if (c && c[2] !== 'n') return N.destinoMaps(p, null, c);
   const pos = posicao(p);
-  if (suspeito(p) || !pos) return N.destinoMaps(p, { status: 'texto' });
+  if (c || suspeito(p) || !pos) return N.destinoMaps(p, { status: 'texto' });
   return N.destinoMaps(p, null, [pos.lat, pos.lon]);
 }
 function complementos(p) {
@@ -390,12 +435,18 @@ function linhaParadas(p) {
   return par + ' · ' + n + (n > 1 ? ' pacotes' : ' pacote') + (p.bairro ? ' · ' + p.bairro : '');
 }
 
+function textoNumero(n) {
+  if (n.como === 'mesmo') return 'Já tenho um pino bom neste mesmo número: o ponto foi para lá.';
+  if (n.como === 'entre') return 'Pelo número, fica entre o ' + n.de + ' e o ' + n.ate + ' desta rua: o ponto foi para lá.';
+  return 'Pelo número, fica perto do ' + n.de + ' desta rua (aproximado): o ponto foi para lá.';
+}
 function textoAviso(p) {
-  const c = S.conf.get(p.id);
-  if (c.status === 'longe') return 'O pino está a ' + c.metros + ' m da ' + p.rua + '. Ele cai na ' + (c.ruaDoPino || 'outra rua') + '.';
-  if (c.status === 'divergente') return 'Este endereço veio com pinos a ' + c.metros + ' m um do outro.';
+  const c = S.conf.get(p.id), num = c.numero ? ' ' + textoNumero(c.numero) : '';
+  if (c.status === 'longe') return 'O pino está a ' + c.metros + ' m da ' + p.rua + '. Ele cai na ' + (c.ruaDoPino || 'outra rua') + '.' +
+    (num || ' Não tenho outra entrega desta rua para comparar: o Maps vai pelo endereço escrito.');
+  if (c.status === 'divergente') return 'Este endereço veio com pinos a ' + c.metros + ' m um do outro.' + num;
   if (c.status === 'sem_rua') return 'Não achei a ' + p.rua + ' no mapa. O pino cai na ' + (c.ruaDoPino || 'rua sem nome') + '.';
-  return 'Este endereço veio sem pino. Vou mandar o Maps pelo endereço escrito.';
+  return 'Este endereço veio sem pino.' + (num || ' Vou mandar o Maps pelo endereço escrito.');
 }
 
 function render() {
@@ -408,7 +459,7 @@ function render() {
     const c = S.conf.get(p.id);
     return '<div class="aviso" data-id="' + esc(p.id) + '"><h3>Pino suspeito: ' + esc(p.enderecoTexto) + '</h3><p>' +
       esc(linhaParadas(p)) + '. ' + esc(textoAviso(p)) + '</p><div class="bts">' +
-      (c.naRua ? '<button data-a="rua">Usar a rua escrita</button>' : '') +
+      (c.numero ? '<button data-a="num">Usar o número</button>' : '') +
       '<button data-a="mover">Mover no mapa</button>' + (c.status !== 'sem_pino' ? '<button data-a="ignorar">Pino está certo</button>' : '') + '</div></div>';
   }).join('');
 
@@ -417,7 +468,7 @@ function render() {
     const tags = [];
     if (p.dezena != null) tags.push('<span class="tag">saco ' + p.dezena + '-' + (p.dezena + 9) + '</span>');
     if (S.pegos.has(id)) tags.push('<span class="tag ace">no caminho</span>');
-    if (S.cor[id]) tags.push('<span class="tag ok">pino corrigido</span>');
+    if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'pelo número' : 'pino corrigido') + '</span>');
     if (suspeito(p)) tags.push('<span class="tag bad">pino suspeito</span>');
     if (!posicao(p)) tags.push('<span class="tag bad">sem pino</span>');
     const tr = S.trechoDe && S.trechoDe.get(id);
@@ -456,9 +507,14 @@ $('avisos').addEventListener('click', (e) => {
   const b = e.target.closest('button'), card = e.target.closest('.aviso');
   if (!b || !card) return;
   const id = card.dataset.id, c = S.conf.get(id);
-  if (b.dataset.a === 'rua' && c.naRua) { S.cor[id] = [c.naRua.lat, c.naRua.lon]; grava('rota:correcoes', S.cor); recalcula(); }
+  if (b.dataset.a === 'num' && c.numero) { S.cor[id] = [c.numero.lat, c.numero.lon, 'n']; grava('rota:correcoes', S.cor); recalcula(); }
   else if (b.dataset.a === 'mover') { modo({ tipo: 'mover', id }, 'Toque no mapa onde fica ' + S.porId.get(id).enderecoTexto); centraEm(id); }
-  else if (b.dataset.a === 'ignorar') { S.est.ignorados.push(id); salva(); recalcula(); }
+  else if (b.dataset.a === 'ignorar') {
+    S.est.ignorados.push(id);
+    const p = S.porId.get(id);
+    if (p && c.pin) { lembraPino(p, c.pin[0], c.pin[1]); gravaBons(); }
+    salva(); recalcula();
+  }
 });
 $('listaNao').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('naoDeu', li.dataset.id); });
 $('listaOk').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('entregues', li.dataset.id); });
@@ -492,7 +548,12 @@ $('btColar').addEventListener('click', () => {
   try {
     const novo = JSON.parse($('txtCor').value);
     let n = 0;
-    Object.keys(novo).forEach((k) => { const v = novo[k]; if (Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinite(v[1])) { S.cor[k] = [+v[0], +v[1]]; n++; } });
+    Object.keys(novo).forEach((k) => {
+      const v = novo[k];
+      if (!Array.isArray(v) || (v.length !== 2 && v.length !== 3) || !isFinite(v[0]) || !isFinite(v[1])) return;
+      S.cor[k] = v[2] === 'm' || v[2] === 'n' ? [+v[0], +v[1], v[2]] : [+v[0], +v[1]];
+      n++;
+    });
     grava('rota:correcoes', S.cor);
     toast(n + ' correções guardadas.');
     if (S.pontos.length) recalcula();
@@ -821,7 +882,7 @@ cv.addEventListener('wheel', (e) => {
 function toque(px, py) {
   const m = mundo(px, py), lat = -m[1] / N.MY, lon = m[0] / N.MX;
   if (S.modo && S.modo.tipo === 'mover') {
-    S.cor[S.modo.id] = [lat, lon];
+    S.cor[S.modo.id] = [lat, lon, 'm'];
     grava('rota:correcoes', S.cor);
     modo(null);
     toast('Pino corrigido. Vale também nos próximos dias.');

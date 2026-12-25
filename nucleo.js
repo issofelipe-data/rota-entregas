@@ -301,6 +301,202 @@
     return { status: 'ok', metros: Math.round(melhor.r.metros), ruaDoPino: ruaDoPino, pin: pin, naRua: naRua };
   }
 
+  /* ---------- posicao pelo numero da casa ----------
+     A rua escrita vira uma linha medida em metros. Entregas da mesma rua com pino bom
+     (de hoje, guardadas de outros dias ou corrigidas a mao) mostram onde cada numero fica,
+     e o numero procurado e interpolado entre os vizinhos. Sem vizinho nao ha estimativa:
+     "numero = metros desde o inicio da rua" errou demais na planilha de 22/12. */
+
+  const PERTO_DA_LINHA_M = 40; // referencia mais longe que isso da linha e de outra rua
+  const JUNTA_PONTAS_M = 50;   // trechos de mesmo nome separados por menos que isso viram uma linha so
+  const PINO_BOM_M = 30;       // pino ok a ate essa distancia da rua serve de referencia
+
+  /* trechos da rua escrita, cada um uma linha {x, y, s (metros acumulados), total} */
+  function linhasDaRua(idx, ruaNorm) {
+    if (!idx.cacheLinhas) idx.cacheLinhas = new Map();
+    if (idx.cacheLinhas.has(ruaNorm)) return idx.cacheLinhas.get(ruaNorm);
+    const viz = new Map();
+    function liga(u, v, e, c) { if (!viz.has(u)) viz.set(u, []); viz.get(u).push([v, e, c]); }
+    nomesQueBatem(idx, ruaNorm).forEach(function (i) {
+      (idx.porNome.get(i) || []).forEach(function (e) {
+        const a = idx.ruas.arestas[e];
+        liga(a[0], a[1], e, a[2]); liga(a[1], a[0], e, a[2]);
+      });
+    });
+    // menor caminho dentro do trecho (poucos nos: busca simples basta)
+    function distancias(origem) {
+      const d = new Map([[origem, 0]]), veio = new Map(), aberto = new Set([origem]);
+      while (aberto.size) {
+        let u = null;
+        aberto.forEach(function (v) { if (u === null || d.get(v) < d.get(u)) u = v; });
+        aberto.delete(u);
+        viz.get(u).forEach(function (t) {
+          const nd = d.get(u) + t[2];
+          if (!d.has(t[0]) || nd < d.get(t[0]) - 1e-9) { d.set(t[0], nd); veio.set(t[0], [u, t[1]]); aberto.add(t[0]); }
+        });
+      }
+      return { d: d, veio: veio };
+    }
+    function maisLonge(r) { let m = null; r.d.forEach(function (x, k) { if (m === null || x > r.d.get(m)) m = k; }); return m; }
+    const visto = new Set(), linhas = [];
+    viz.forEach(function (_, n0) {
+      if (visto.has(n0)) return;
+      const r0 = distancias(n0);
+      r0.d.forEach(function (_, k) { visto.add(k); });
+      // o caminho mais comprido do trecho (duas buscas) vira a linha da rua
+      const ini = maisLonge(r0), r = distancias(ini), fim = maisLonge(r);
+      const passos = [];
+      for (let w = fim; w !== ini; w = r.veio.get(w)[0]) passos.push([r.veio.get(w)[0], r.veio.get(w)[1]]);
+      passos.reverse();
+      if (!passos.length) passos.push([idx.ruas.arestas[viz.get(ini)[0][1]][0], viz.get(ini)[0][1]]);
+      const L = { x: [], y: [] };
+      function poe(i) {
+        const n = L.x.length;
+        if (n && Math.abs(L.x[n - 1] - idx.x[i]) < 1e-6 && Math.abs(L.y[n - 1] - idx.y[i]) < 1e-6) return;
+        L.x.push(idx.x[i]); L.y.push(idx.y[i]);
+      }
+      passos.forEach(function (p) {
+        const l = idx.linhas[p[1]];
+        if (idx.ruas.arestas[p[1]][0] === p[0]) l.forEach(poe);
+        else for (let k = l.length - 1; k >= 0; k--) poe(l[k]);
+      });
+      linhas.push(L);
+    });
+    // junta trechos com pontas proximas (praca ou rotatoria no meio da rua)
+    for (let mudou = true; mudou;) {
+      mudou = false;
+      for (let i = 0; i < linhas.length && !mudou; i++) {
+        for (let j = i + 1; j < linhas.length && !mudou; j++) {
+          const A = linhas[i], B = linhas[j], ua = A.x.length - 1, ub = B.x.length - 1;
+          let m = null;
+          [[0, true], [ua, false]].forEach(function (pa) {
+            [[0, false], [ub, true]].forEach(function (pb) {
+              const d = Math.hypot(A.x[pa[0]] - B.x[pb[0]], A.y[pa[0]] - B.y[pb[0]]);
+              if (!m || d < m.d) m = { d: d, virA: pa[1], virB: pb[1] };
+            });
+          });
+          if (m.d >= JUNTA_PONTAS_M) continue;
+          const ax = m.virA ? A.x.slice().reverse() : A.x, ay = m.virA ? A.y.slice().reverse() : A.y;
+          const bx = m.virB ? B.x.slice().reverse() : B.x, by = m.virB ? B.y.slice().reverse() : B.y;
+          linhas[i] = { x: ax.concat(bx), y: ay.concat(by) };
+          linhas.splice(j, 1);
+          mudou = true;
+        }
+      }
+    }
+    linhas.forEach(function (L) {
+      L.s = [0];
+      for (let k = 1; k < L.x.length; k++) L.s.push(L.s[k - 1] + Math.hypot(L.x[k] - L.x[k - 1], L.y[k] - L.y[k - 1]));
+      L.total = L.s[L.s.length - 1];
+    });
+    idx.cacheLinhas.set(ruaNorm, linhas);
+    return linhas;
+  }
+
+  /* onde o ponto cai na linha: s em metros desde o inicio e d = distancia ate a linha */
+  function projetaNaLinha(L, lat, lon) {
+    const p = xy(lat, lon);
+    let m = null;
+    for (let k = 0; k + 1 < L.x.length; k++) {
+      const r = distSegmento(p[0], p[1], L.x[k], L.y[k], L.x[k + 1], L.y[k + 1]);
+      if (!m || r.d < m.d) m = { d: r.d, s: L.s[k] + r.t * (L.s[k + 1] - L.s[k]) };
+    }
+    return m || { d: Infinity, s: 0 };
+  }
+
+  function pontoNaLinha(L, s) {
+    s = Math.max(0, Math.min(L.total, s));
+    let k = 0;
+    while (k + 2 < L.s.length && L.s[k + 1] < s) k++;
+    const seg = L.s[k + 1] - L.s[k], t = seg ? (s - L.s[k]) / seg : 0;
+    return { lat: (L.y[k] + t * (L.y[k + 1] - L.y[k])) / MY, lon: (L.x[k] + t * (L.x[k + 1] - L.x[k])) / MX };
+  }
+
+  function numeroDe(v) { const n = parseInt(v, 10); return isFinite(n) && n > 0 ? n : null; }
+
+  function soDigitos(v) { return String(v == null ? '' : v).replace(/\D/g, ''); }
+
+  /* mesmo CEP, ou mesmo bairro (rua longa tem um CEP por faixa de numero);
+     sem bairro de um dos lados, quem decide e a distancia ate a linha */
+  function mesmaRegiao(a, b) {
+    const ca = soDigitos(a.cep), cb = soDigitos(b.cep);
+    if (ca && cb && ca === cb) return true;
+    if (a.bairro && b.bairro) return normaliza(a.bairro) === normaliza(b.bairro);
+    return true;
+  }
+
+  /* marcas: [{s, n}] da mesma linha; devolve {s, como, de, ate} */
+  function interpola(marcas, n, total) {
+    const porN = new Map();
+    marcas.forEach(function (m) { if (!porN.has(m.n)) porN.set(m.n, []); porN.get(m.n).push(m.s); });
+    const u = Array.from(porN.keys()).sort(function (a, b) { return a - b; }).map(function (k) {
+      const v = porN.get(k);
+      return { n: k, s: v.reduce(function (a, b) { return a + b; }, 0) / v.length };
+    });
+    function limita(s) { return Math.max(0, Math.min(total, s)); }
+    const igual = u.find(function (x) { return x.n === n; });
+    if (igual) return { s: igual.s, como: 'mesmo', de: n, ate: n };
+    let lo = null, hi = null;
+    u.forEach(function (x) { if (x.n < n) lo = x; else if (!hi) hi = x; });
+    if (lo && hi) return { s: lo.s + (hi.s - lo.s) * (n - lo.n) / (hi.n - lo.n), como: 'entre', de: lo.n, ate: hi.n };
+    const ref = lo || hi;
+    if (u.length === 1) {
+      // um vizinho so: numero = metros, no sentido em que o inicio da numeracao cai perto de uma ponta
+      const dir = Math.abs(ref.s - ref.n) <= Math.abs(total - ref.s - ref.n) ? 1 : -1;
+      return { s: limita(ref.s + dir * (n - ref.n)), como: 'uma', de: ref.n, ate: ref.n };
+    }
+    // fora da faixa conhecida: sentido dos dois vizinhos mais proximos, de 0,5 a 3 m por numero
+    const par = lo ? u.slice(-2) : u.slice(0, 2);
+    let b = (par[1].s - par[0].s) / (par[1].n - par[0].n);
+    b = (b < 0 ? -1 : 1) * Math.min(3, Math.max(0.5, Math.abs(b)));
+    return { s: limita(ref.s + b * (n - ref.n)), como: 'fora', de: ref.n, ate: ref.n };
+  }
+
+  /* onde fica o numero do alvo na rua escrita, pelas referencias da mesma rua.
+     alvo: {ruaNorm, numero, bairro, cep, pinos}; refs: [{ruaNorm, numero, bairro, cep, lat, lon}]
+     devolve {lat, lon, como: mesmo | entre | fora | uma, de, ate, refs} ou null */
+  function porNumero(idx, alvo, refs) {
+    const n = numeroDe(alvo.numero);
+    if (!n) return null;
+    const linhas = linhasDaRua(idx, alvo.ruaNorm);
+    if (!linhas.length) return null;
+    const nome = nucleoNome(alvo.ruaNorm);
+    const validas = (refs || []).filter(function (r) {
+      return numeroDe(r.numero) && r.lat != null && r.lon != null && mesmaRegiao(alvo, r) &&
+        nomesBatem(nome, nucleoNome(r.ruaNorm || ''));
+    });
+    if (!validas.length) return null;
+    const pin = (alvo.pinos || [])[0];
+    let melhor = null;
+    linhas.forEach(function (L) {
+      const marcas = [];
+      validas.forEach(function (r) {
+        const pr = projetaNaLinha(L, r.lat, r.lon);
+        if (pr.d <= PERTO_DA_LINHA_M) marcas.push({ s: pr.s, n: numeroDe(r.numero) });
+      });
+      if (!marcas.length) return;
+      // mais referencias ganha; empate: o trecho mais perto do pino
+      const dPin = pin ? projetaNaLinha(L, pin[0], pin[1]).d : 0;
+      if (!melhor || marcas.length > melhor.marcas.length || (marcas.length === melhor.marcas.length && dPin < melhor.dPin)) {
+        melhor = { L: L, marcas: marcas, dPin: dPin };
+      }
+    });
+    if (!melhor) return null;
+    const est = interpola(melhor.marcas, n, melhor.L.total);
+    const p = pontoNaLinha(melhor.L, est.s);
+    return { lat: p.lat, lon: p.lon, como: est.como, de: est.de, ate: est.ate, refs: melhor.marcas.length };
+  }
+
+  /* distancia (sem arredondar) do ponto ate qualquer trecho da rua escrita */
+  function distanciaDaRua(idx, ruaNorm, lat, lon) {
+    const p = xy(lat, lon);
+    let m = Infinity;
+    nomesQueBatem(idx, ruaNorm).forEach(function (i) {
+      (idx.porNome.get(i) || []).forEach(function (e) { m = Math.min(m, melhorNaAresta(idx, e, p[0], p[1]).metros); });
+    });
+    return m;
+  }
+
   /* ---------- grafo, encaixe e matriz de distancias por rua ---------- */
 
   const A_PE_M = 50; // pontos mais perto que isso: vale estacionar e ir a pe
@@ -671,10 +867,42 @@
 
   /* ---------- pedidos da tela (usado pelo worker e, sem worker, pela propria pagina) ---------- */
 
+  /* confere os pinos e, nos suspeitos, estima a posicao pelo numero da casa.
+     msg.pontos: [{id, ruaNorm, numero, bairro, cep, pinos}]
+     msg.refs: pinos bons guardados de outros dias [{ruaNorm, numero, bairro, cep, lat, lon}]
+     msg.correcoes: {id: [lat, lon, origem]}; origem 'm' = tocada no mapa, 'n' = aceita pelo numero.
+     Correcao sem origem em cima da linha da rua veio do antigo "Usar a rua escrita"
+     (ponto da rua mais perto do pino errado): volta em `antigas` para sair de uso. */
+  function conferir(msg, idx) {
+    const pontos = msg.pontos || [], cor = msg.correcoes || {};
+    const conf = pontos.map(function (p) { return conferePino(p, idx); });
+    const porId = new Map(pontos.map(function (p) { return [p.id, p]; }));
+    const refs = (msg.refs || []).slice(), antigas = [], valem = new Set();
+    Object.keys(cor).forEach(function (id) {
+      const v = cor[id], partes = id.split('|');
+      if (!Array.isArray(v) || partes.length !== 2 || partes[0] === 'sn') return;
+      if (v.length < 3 && distanciaDaRua(idx, partes[0], v[0], v[1]) < 0.05) { antigas.push(id); return; }
+      valem.add(id);
+      if (v[2] === 'n') return; // estimativa nao vira referencia
+      const p = porId.get(id) || {};
+      refs.push({ ruaNorm: partes[0], numero: partes[1], bairro: p.bairro, cep: p.cep, lat: v[0], lon: v[1] });
+    });
+    pontos.forEach(function (p, i) {
+      const c = conf[i];
+      if (c.status === 'ok' && c.metros <= PINO_BOM_M && p.numero && !valem.has(p.id)) {
+        refs.push({ ruaNorm: p.ruaNorm, numero: p.numero, bairro: p.bairro, cep: p.cep, lat: c.pin[0], lon: c.pin[1] });
+      }
+    });
+    conf.forEach(function (c, i) {
+      if (c.status === 'ok' || c.status === 'sem_rua') return;
+      const n = porNumero(idx, pontos[i], refs);
+      if (n) c.numero = n;
+    });
+    return { conf: conf, antigas: antigas };
+  }
+
   function atende(msg, idx, cache) {
-    if (msg.tipo === 'conferir') {
-      return { conf: msg.pontos.map(function (p) { return conferePino(p, idx); }) };
-    }
+    if (msg.tipo === 'conferir') return conferir(msg, idx);
     if (msg.tipo === 'rota') {
       if (fechaRuas(idx, msg.fechadas) && cache) cache.clear();
       if (cache && cache.size > 400) cache.clear();
@@ -701,7 +929,9 @@
     normaliza: normaliza, nucleoNome: nucleoNome, nomesBatem: nomesBatem, separaEndereco: separaEndereco,
     lePlanilha: lePlanilha, metros: metros, dentroDaArea: dentroDaArea, dezenaDe: dezenaDe, agrupa: agrupa,
     indiceRuas: indiceRuas, maisPerto: maisPerto, conferePino: conferePino, nomeDaAresta: nomeDaAresta,
-    xy: xy, MX: MX, MY: MY
+    xy: xy, MX: MX, MY: MY,
+    linhasDaRua: linhasDaRua, projetaNaLinha: projetaNaLinha, pontoNaLinha: pontoNaLinha, porNumero: porNumero,
+    distanciaDaRua: distanciaDaRua, conferir: conferir, PINO_BOM_M: PINO_BOM_M
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Nucleo;
   else raiz.Nucleo = Nucleo;
