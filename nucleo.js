@@ -487,16 +487,6 @@
     return { lat: p.lat, lon: p.lon, como: est.como, de: est.de, ate: est.ate, refs: melhor.marcas.length };
   }
 
-  /* distancia (sem arredondar) do ponto ate qualquer trecho da rua escrita */
-  function distanciaDaRua(idx, ruaNorm, lat, lon) {
-    const p = xy(lat, lon);
-    let m = Infinity;
-    nomesQueBatem(idx, ruaNorm).forEach(function (i) {
-      (idx.porNome.get(i) || []).forEach(function (e) { m = Math.min(m, melhorNaAresta(idx, e, p[0], p[1]).metros); });
-    });
-    return m;
-  }
-
   /* ---------- grafo, encaixe e matriz de distancias por rua ---------- */
 
   const A_PE_M = 50; // pontos mais perto que isso: vale estacionar e ir a pe
@@ -869,27 +859,16 @@
 
   /* confere os pinos e, nos suspeitos, estima a posicao pelo numero da casa.
      msg.pontos: [{id, ruaNorm, numero, bairro, cep, pinos}]
-     msg.refs: pinos bons guardados de outros dias [{ruaNorm, numero, bairro, cep, lat, lon}]
-     msg.correcoes: {id: [lat, lon, origem]}; origem 'm' = tocada no mapa, 'n' = aceita pelo numero.
-     Correcao sem origem em cima da linha da rua veio do antigo "Usar a rua escrita"
-     (ponto da rua mais perto do pino errado): volta em `antigas` para sair de uso. */
+     msg.refs: pinos bons da Shopee guardados de outros dias [{ruaNorm, numero, bairro, cep, lat, lon}]
+     Referencia so vem de pino da Shopee que bate com a rua: toque no app (mover, "pino esta certo",
+     "estou aqui") pode ter sido teste ou engano e nao ensina onde fica o numero. */
   function conferir(msg, idx) {
-    const pontos = msg.pontos || [], cor = msg.correcoes || {};
+    const pontos = msg.pontos || [];
     const conf = pontos.map(function (p) { return conferePino(p, idx); });
-    const porId = new Map(pontos.map(function (p) { return [p.id, p]; }));
-    const refs = (msg.refs || []).slice(), antigas = [], valem = new Set();
-    Object.keys(cor).forEach(function (id) {
-      const v = cor[id], partes = id.split('|');
-      if (!Array.isArray(v) || partes.length !== 2 || partes[0] === 'sn') return;
-      if (v.length < 3 && distanciaDaRua(idx, partes[0], v[0], v[1]) < 0.05) { antigas.push(id); return; }
-      valem.add(id);
-      if (v[2] === 'n') return; // estimativa nao vira referencia
-      const p = porId.get(id) || {};
-      refs.push({ ruaNorm: partes[0], numero: partes[1], bairro: p.bairro, cep: p.cep, lat: v[0], lon: v[1] });
-    });
+    const refs = (msg.refs || []).slice();
     pontos.forEach(function (p, i) {
       const c = conf[i];
-      if (c.status === 'ok' && c.metros <= PINO_BOM_M && p.numero && !valem.has(p.id)) {
+      if (c.status === 'ok' && c.metros <= PINO_BOM_M && p.numero) {
         refs.push({ ruaNorm: p.ruaNorm, numero: p.numero, bairro: p.bairro, cep: p.cep, lat: c.pin[0], lon: c.pin[1] });
       }
     });
@@ -898,7 +877,7 @@
       const n = porNumero(idx, pontos[i], refs);
       if (n) c.numero = n;
     });
-    return { conf: conf, antigas: antigas };
+    return { conf: conf };
   }
 
   function atende(msg, idx, cache) {
@@ -931,7 +910,7 @@
     indiceRuas: indiceRuas, maisPerto: maisPerto, conferePino: conferePino, nomeDaAresta: nomeDaAresta,
     xy: xy, MX: MX, MY: MY,
     linhasDaRua: linhasDaRua, projetaNaLinha: projetaNaLinha, pontoNaLinha: pontoNaLinha, porNumero: porNumero,
-    distanciaDaRua: distanciaDaRua, conferir: conferir, PINO_BOM_M: PINO_BOM_M
+    conferir: conferir, PINO_BOM_M: PINO_BOM_M
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Nucleo;
   else raiz.Nucleo = Nucleo;
