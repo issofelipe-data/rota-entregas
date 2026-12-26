@@ -3,7 +3,7 @@
    Pagina e codigo: busca na rede primeiro (correcao chega na hora), cache se a rede falhar.
    Mapa, icones e biblioteca de planilha: cache primeiro e atualiza por tras (economiza dados).
    Tudo mora no mesmo site: nada vem de fora. */
-const VERSAO = 'rota-teste-v3';
+const VERSAO = 'rota-teste-v4';
 const ARQUIVOS = ['./', './index.html', './nucleo.js', './worker.js', './ruas.json', './manifest.webmanifest',
   './icone-192.png', './icone-512.png', './xlsx.full.min.js'];
 

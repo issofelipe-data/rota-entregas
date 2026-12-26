@@ -134,7 +134,7 @@ body:not(.com-dia) #lado{display:none}
 #menu{position:fixed;z-index:8;width:248px;max-width:calc(100% - 24px);padding:6px;border-radius:20px;display:none;flex-direction:column;background:rgba(250,249,247,.96);box-shadow:0 12px 40px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.9)}
 #menu.on{display:flex}
 #menu button{justify-content:flex-start;width:100%;min-height:46px;padding:0 14px;border:0;border-radius:14px;background:transparent;box-shadow:none;font-weight:500;text-align:left}
-#menu button:hover{background:var(--tinta)}#menu button.zerar{color:var(--bad)}
+#menu button:hover{background:var(--tinta)}#menu .marca{margin-left:auto;color:var(--acc);display:flex}#menu button.zerar{color:var(--bad)}
 #menu hr{border:0;height:1px;margin:4px 10px;background:rgba(60,60,67,.18)}
 #app.conferindo #titAvisos,#app.conferindo #titLista,#app.conferindo #lista,#app.conferindo #secNao,#app.conferindo #secOk,#app.conferindo #barra,#app.conferindo #partida{display:none}
 #comecar{position:sticky;bottom:-14px;z-index:1;margin:2px -14px 0;padding:10px 14px 14px;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
@@ -205,6 +205,7 @@ body:not(.com-dia) #lado{display:none}
    <details id="secOk"><summary id="sumOk">Entregues (0)</summary><ul id="listaOk"></ul></details>
    <div id="barra" class="opcoes oculto">
     <a class="bt pri" id="btMaps" href="#" target="_blank" rel="noopener">Abrir próximos 10 no Maps</a>
+    <label class="sw" title="Segue as paradas de 10 em 10 e pega no caminho o que fica a até 80 m"><input type="checkbox" id="porParada"> Paradas</label>
    </div>
    <div id="partida"></div>
    <details><summary>Correções de pino (backup)</summary>
@@ -213,7 +214,7 @@ body:not(.com-dia) #lado{display:none}
     <textarea id="txtCor" aria-label="Correções em texto"></textarea>
    </details>
    <div class="linha"><label class="bt" for="arquivo">Abrir outra planilha</label><button id="btZerar" class="zerar">Zerar esta lista</button></div>
-   <footer>Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas.</footer>
+   <footer>Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas. Versão 10.</footer>
   </div>
  </div>
 </section>
@@ -370,7 +371,7 @@ async function abre(linhas, nome, gravar) {
   S.porId = new Map(pontos.map((p) => [p.id, p]));
   // estado antigo sem codigos de pacote: deriva dos enderecos entregues
   if (!anterior.tns) S.est.entregues.forEach((id) => { const p = S.porId.get(id); if (p) p.pacotes.forEach((x) => S.est.tns.push(x.tn)); });
-  S.est.sacos = false; // saco e so como o Felipe arruma o bau: a rota vai sempre pelas paradas
+  $('porParada').checked = S.est.sacos; // nome antigo no estado do dia: sacos = ordenar por parada
   $('vazio').classList.add('oculto');
   $('app').classList.remove('oculto');
   $('barra').classList.remove('oculto');
@@ -856,14 +857,10 @@ $('puxa').addEventListener('click', () => {
   if (Date.now() - G.fim < 400) return;
   abreFolha(!$('folha').classList.contains('aberta'));
 });
+$('porParada').addEventListener('change', (e) => { S.est.sacos = e.target.checked; salva(); recalcula(); });
 /* ---------- menu "mais" ---------- */
 const MENU = { bt: null, itens: [] };
-const VERSAO_APP = 9;
-async function atualizaApp() {
-  toast('Buscando a versão nova…');
-  try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {}
-  location.reload();
-}
+
 const aparece = (el) => !!el && el.getClientRects().length > 0;
 function itensMenu() {
   const it = [], id = emDestaque(), vis = visiveis();
@@ -875,6 +872,7 @@ function itensMenu() {
     it.push(['Ver esta parada no mapa', () => { abreFolha(false); centraEm(id); }]);
     if (vis.length > 1) it.push(['Ver todas as paradas', () => rolaPara($('titLista'))]);
     if (aparece($('btMaps'))) it.push(['Abrir próximos 10 no Maps', () => $('btMaps').click()]);
+    it.push(['Ordenar por parada', () => $('porParada').click(), '', S.est.sacos]);
     if (feitos) it.push(['Compartilhar o dia', compartilha]);
   } else {
     it.push(['Ver o dia no mapa', () => { abreFolha(false); paraDeSeguir(); verTudo(); desenha(); }]);
@@ -883,14 +881,12 @@ function itensMenu() {
   it.push(null);
   it.push(['Abrir outra planilha', () => $('arquivo').click()]);
   if (id || conferindo()) it.push(['Zerar esta lista', () => $('btZerar').click(), 'zerar']);
-  it.push(null);
-  it.push(['Atualizar o app (versão ' + VERSAO_APP + ')', atualizaApp]);
   return it;
 }
 function abreMenu(bt) {
   const m = $('menu');
   MENU.itens = itensMenu();
-  m.innerHTML = MENU.itens.map((x, k) => (x ? '<button role="menuitem" data-k="' + k + '"' + (x[2] ? ' class="' + x[2] + '"' : '') + '>' + esc(x[0]) + '</button>' : '<hr>')).join('');
+  m.innerHTML = MENU.itens.map((x, k) => (!x ? '<hr>' : '<button role="' + (x.length > 3 ? 'menuitemcheckbox" aria-checked="' + !!x[3] : 'menuitem') + '" data-k="' + k + '"' + (x[2] ? ' class="' + x[2] + '"' : '') + '>' + esc(x[0]) + (x[3] ? '<span class="marca" aria-hidden="true">' + IC.marca + '</span>' : '') + '</button>')).join('');
   m.classList.add('on');
   const r = bt.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
   let top = r.bottom + 8;
