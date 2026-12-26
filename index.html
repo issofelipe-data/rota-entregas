@@ -25,7 +25,7 @@ button,label.bt,a.bt{font-family:inherit;font-size:16px;font-weight:600;line-hei
  background:var(--botao);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,label.bt:focus-within,summary:focus-visible{outline:3px solid var(--eu);outline-offset:2px}
 svg{flex:none}
-.pri{background:var(--acc);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(0,64,221,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.pri,.bt.pri{background:var(--acc);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(0,64,221,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 .vidro{background:var(--vidro);-webkit-backdrop-filter:blur(14px) saturate(220%);backdrop-filter:blur(14px) saturate(220%);box-shadow:0 6px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9)}
 #mapa{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #topo{position:fixed;z-index:4;top:calc(12px + env(safe-area-inset-top));left:12px;max-width:calc(100% - 96px);height:44px;padding:0 16px 0 10px;border-radius:22px;display:flex;align-items:center;gap:9px}
@@ -76,7 +76,7 @@ button.tag{min-height:30px;box-shadow:none}
 .resumo b{display:block;font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .resumo small{display:block;font-size:14px;color:var(--soft)}
 .resumo .maps{height:52px;min-height:0;padding:0 14px;border-radius:18px;background:var(--tinta);color:var(--acc);flex-direction:column;gap:2px;font-size:14px;flex:none}
-.acoes{display:flex;gap:10px;position:sticky;bottom:0;z-index:1;margin:2px -14px 0;padding:10px 14px 0;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
+.acoes{display:flex;gap:10px;position:sticky;bottom:-14px;z-index:1;margin:2px -14px 0;padding:10px 14px 14px;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
 .acoes button{height:52px;border-radius:26px;font-size:17px}
 .acoes .nao{flex:1}.acoes .pri{flex:2}
 .fim{margin:12px 4px 4px;text-align:center;color:var(--soft);font-size:15px}
@@ -119,6 +119,34 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
 #vazio p{margin:0 auto 16px;color:var(--soft);font-size:15px;max-width:30em}
 #vazio label.bt{height:52px;padding:0 24px;border-radius:26px;font-size:17px}
 #vazio .teste{font-size:13px;margin:14px auto 0}
+#vazio .bt.pri{display:flex;width:100%;height:56px;border-radius:28px;font-size:17px;margin:0}
+#vazio .arq{display:block;margin:6px 0 0;font-size:13px}
+#vazio .sec{text-align:left;margin:18px 6px 8px}
+.passos{text-align:left}.passos li{font-size:15px}
+.passos .num{width:28px;height:28px;border-radius:14px;flex:none;display:grid;place-items:center;background:var(--tinta);color:var(--acc);font-size:14px;font-weight:700}
+#vazio .nota{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;margin:12px 6px 0;max-width:none}
+.intro{margin:8px 6px 0;text-align:center;font-size:15px;color:var(--soft)}
+.redondo.vazio{visibility:hidden}
+#app.conferindo #titAvisos,#app.conferindo #titLista,#app.conferindo #lista,#app.conferindo #secNao,#app.conferindo #secOk,#app.conferindo #barra,#app.conferindo #partida{display:none}
+#comecar{position:sticky;bottom:-14px;z-index:1;margin:2px -14px 0;padding:10px 14px 14px;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
+#comecar button{width:100%;height:52px;border-radius:26px;font-size:17px}
+#comecar p,.acoes .nota{margin:6px 0 0;text-align:center;font-size:13px;color:var(--soft)}
+.acoes{flex-wrap:wrap}.acoes .nota{flex-basis:100%;margin:0}
+.grupo>li.dica{font-size:13px;color:var(--soft);padding:8px 0}
+.cod>button{width:100%;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;justify-content:flex-start;gap:12px;font-weight:500;box-shadow:none}
+.cod>button span:last-child{font-size:17px;font-variant-numeric:tabular-nums}
+.ck{width:26px;height:26px;border-radius:13px;flex:none;display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(60,60,67,.3);color:transparent}
+[aria-pressed=true] .ck{background:var(--acc);box-shadow:none;color:#fff}
+.cods div button{min-height:40px;padding:0 4px;border-radius:10px;border:0;background:rgba(255,255,255,.55);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;gap:4px;box-shadow:none}
+.cods div button[aria-pressed=true]{background:var(--acc);color:#fff}
+.cods div button svg{display:none}.cods div button[aria-pressed=true] svg{display:block}
+.blocos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.blocos div{border-radius:20px;background:var(--cartao);border:1px solid var(--aro);padding:10px 14px}
+.blocos small{display:block;font-size:13px;color:var(--soft)}
+.blocos b{display:block;font-size:22px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.volta b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.volta small{display:block;font-size:13px;color:var(--soft)}
+.grupo>li.volta{align-items:flex-start}
 .oculto{display:none!important}
 @media(min-width:900px){#folha{left:16px;right:auto;width:400px;top:calc(68px + env(safe-area-inset-top));bottom:16px;max-height:none}#folha.aberta{max-height:none}#puxa{display:none}#rola{padding-top:14px}}
 @media(max-height:720px){#flut button span,#lado>label.bt span{display:none}#flut button{height:44px}#lado>label.bt{height:44px;width:44px}}
@@ -144,15 +172,24 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
  <button id="puxa" aria-expanded="false" aria-label="Abrir a lista inteira"><span></span></button>
  <div id="rola">
   <section id="vazio">
-   <h2>Sua rota, refeita a cada entrega</h2>
-   <p>Abra a planilha que o SPX manda. A página confere os pinos, monta a ordem pelas ruas de verdade e recalcula quando você marca "Entregue". A planilha não sai do seu celular.</p>
-   <label class="bt pri" for="arquivo">Abrir planilha do dia</label>
-   <p id="carregandoMapa" style="margin-top:16px">Carregando mapa de ruas…</p>
+   <h2>Abra a planilha do dia</h2>
+   <p>A lista que a SPX libera de manhã. A rota sai pronta e se refaz sozinha a cada entrega.</p>
+   <label class="bt pri" for="arquivo"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Escolher planilha</label>
+   <small class="arq">Arquivo .xlsx baixado da SPX</small>
+   <h3 class="sec">Do galpão à primeira entrega</h3>
+   <ol class="grupo passos">
+    <li><span class="num">1</span><span>Baixe a planilha da rota no app da SPX.</span></li>
+    <li><span class="num">2</span><span>Escolha o arquivo aqui. Não precisa abrir de novo a cada entrega.</span></li>
+    <li><span class="num">3</span><span>Confira os pinos marcados com aviso antes de sair.</span></li>
+   </ol>
+   <p class="nota"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Funciona sem internet. O endereço dos clientes fica só no seu celular.</p>
+   <p id="carregandoMapa" style="margin-top:12px">Carregando mapa de ruas…</p>
   </section>
   <div id="app" class="oculto">
    <div id="prox"></div>
    <h3 id="titAvisos" class="sec oculto">Pinos para conferir</h3>
    <section id="avisos"></section>
+   <div id="comecar" class="oculto"><button class="pri" id="btComecar">Começar a rota</button><p>O que não for conferido vai pelo endereço escrito</p></div>
    <h3 id="titLista" class="sec">Todas as paradas</h3>
    <ol id="lista"></ol>
    <details id="secNao"><summary id="sumNao">Não deu (0)</summary><ul id="listaNao"></ul></details>
@@ -310,13 +347,16 @@ async function abre(linhas, nome, gravar) {
   if (gravar) grava('rota:planilha', { data: hoje(), nome, linhas });
   const pontos = N.agrupa(pacotes);
   const dia = 'rota:' + hoje() + ':' + (pacotes[0].at || nome);
-  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: false, maiorDezena: 0 };
+  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: false, maiorDezena: 0, conferido: false, horas: {} };
   // mesma rota do dia ja aberta: o que esta na memoria vale mais (o celular pode nao guardar)
   const anterior = S.dia === dia && S.est ? S.est : ler(dia, {});
   S.calcId++;
   S.ordem = []; S.trechos = []; S.trechoDe = new Map(); S.caminhoAte = new Map(); S.pegos = new Set(); S.partidaUsada = null; S.sel = null; S.metros = 0;
   S.dia = dia;
   S.est = Object.assign(padrao, anterior);
+  // rota que já tinha começado antes desta versão não volta para a conferência
+  if (!('conferido' in anterior)) S.est.conferido = S.est.entregues.length + S.est.naoDeu.length > 0;
+  S.marc = null;
   S.pontos = pontos;
   S.porId = new Map(pontos.map((p) => [p.id, p]));
   // estado antigo sem codigos de pacote: deriva dos enderecos entregues
@@ -448,6 +488,7 @@ function marca(id, lista) {
     if (p.dezena != null && p.dezena <= menorDezenaRestante()) S.est.maiorDezena = Math.max(S.est.maiorDezena, p.dezena);
     if (!S.est.entregues.includes(id)) S.est.entregues.push(id);
     p.pacotes.forEach((x) => { if (!S.est.tns.includes(x.tn)) S.est.tns.push(x.tn); });
+    S.est.horas[id] = Date.now();
   } else {
     S.est.naoDeu.push(id);
   }
@@ -455,6 +496,25 @@ function marca(id, lista) {
   if (pos) S.est.partida = { lat: pos.lat, lon: pos.lon, origem: 'entrega', id };
   salva();
   toast((lista === 'entregues' ? 'Entregue: ' : 'Não deu: ') + p.enderecoTexto, true);
+  render();
+  recalcula();
+}
+/* parte dos pacotes saiu do baú: esses ficam entregues, o endereço vai para "Não deu" com o resto */
+function entregaParcial(id, tns) {
+  const p = S.porId.get(id);
+  if (!p || !ativo(p)) return;
+  const feitos = new Set(S.est.tns), pend = p.pacotes.map((x) => x.tn).filter((t) => !feitos.has(t));
+  const sel = tns.filter((t) => pend.includes(t));
+  if (!sel.length || sel.length === pend.length) { marca(id, 'entregues'); return; }
+  S.desfazer = JSON.stringify(S.est);
+  if (!S.est.entregues.includes(id)) S.est.entregues.push(id);
+  sel.forEach((t) => S.est.tns.push(t));
+  S.est.naoDeu.push(id);
+  S.est.horas[id] = Date.now();
+  const pos = posicao(p);
+  if (pos) S.est.partida = { lat: pos.lat, lon: pos.lon, origem: 'entrega', id };
+  salva();
+  toast('Entregue ' + sel.length + ' de ' + pend.length + ': ' + p.enderecoTexto + '. O resto foi para "Não deu".', true);
   render();
   recalcula();
 }
@@ -552,6 +612,9 @@ function render() {
 
   renderAvisos(at);
   $('titAvisos').classList.toggle('oculto', !at.some(suspeito));
+  const conf = conferindo();
+  $('app').classList.toggle('conferindo', conf);
+  $('comecar').classList.toggle('oculto', !conf);
 
   const vis = visiveis(), dest = emDestaque();
   $('titLista').textContent = 'Todas as paradas (' + vis.length + ')';
@@ -587,13 +650,62 @@ function render() {
 
 /* ---------- folha de vidro: parada em destaque ---------- */
 const IC = {
-  pino: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" stroke-width="2.4"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
-  caixa: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
-  lista: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
-  mais: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
-  maps: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
-  ok: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="19" height="19" stroke-width="2.8"><path d="M4 12.5l5 5L20 6.5"/></svg>'
+  pino: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  caixa: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
+  lista: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
+  mais: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
+  maps: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
+  ok: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  marca: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  enviar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>'
 };
+function conferindo() { return !!S.est && !S.est.conferido && ativos().some(suspeito); }
+const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+function duracao(ms) { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + ' h ' + (m % 60) + ' min' : m + ' min'; }
+function textoDia() { const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+/* fim do dia: o que foi entregue e o que volta para o galpão */
+function resumoDia() {
+  const feitos = new Set(S.est.tns), volta = [];
+  let tot = 0, ok = 0;
+  S.pontos.forEach((p) => p.pacotes.forEach((x) => { tot++; if (feitos.has(x.tn)) ok++; else volta.push({ tn: x.tn, p, parada: x.parada }); }));
+  const hs = Object.values(S.est.horas || {});
+  return { tot, ok, volta, ult: hs.length ? Math.max.apply(null, hs) : null, pri: hs.length ? Math.min.apply(null, hs) : null };
+}
+function renderFim(box) {
+  const r = resumoDia();
+  const blocos = [['Entregues', r.ok + ' de ' + r.tot], ['Não deu', String(r.volta.length)]];
+  if (r.pri && r.ult && r.ult - r.pri > 60000) blocos.push(['Na rua', duracao(r.ult - r.pri)], ['Endereços', String(S.pontos.length)]);
+  box.innerHTML = '<div class="cab"><span class="redondo vazio" aria-hidden="true"></span>' +
+    '<div class="tit"><b>' + (r.volta.length ? 'Rota terminada' : 'Tudo entregue') + '</b><span class="pilula">' + esc(textoDia()) + '</span></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    (r.ult ? '<p class="intro">Última entrega às ' + hora(r.ult) + '.</p>' : '') +
+    '<div class="blocos">' + blocos.map((b) => '<div><small>' + b[0] + '</small><b>' + esc(b[1]) + '</b></div>').join('') + '</div>' +
+    (r.volta.length ? '<h3 class="sec">Voltam para o galpão</h3><ul class="grupo" style="margin-top:0">' + r.volta.map((v) =>
+      '<li class="volta"><span class="ic">' + IC.caixa + '</span><span><b>' + esc(v.tn) + '</b><small>' + esc(v.p.enderecoTexto) + '</small>' +
+      (v.parada ? '<small>Parada ' + v.parada + '</small>' : '') + '</span></li>').join('') + '</ul>' +
+      '<p class="intro" style="font-size:13px">Para tentar de novo, abra "Não deu" na lista abaixo.</p>' : '') +
+    '<div class="acoes"><button class="nao" data-a="compartilhar">' + IC.enviar + 'Compartilhar</button><button class="pri" data-a="fechar">Fechar o dia</button>' +
+    '<p class="nota">Fechar o dia apaga a lista de hoje do celular</p></div>';
+}
+function textoResumo() {
+  const r = resumoDia();
+  return 'Rota de ' + textoDia().toLowerCase() + ': ' + r.ok + ' de ' + r.tot + ' pacotes entregues' +
+    (r.ult ? ', última entrega às ' + hora(r.ult) : '') + '.' + (r.volta.length ? ' Voltam para o galpão: ' + r.volta.map((v) => v.tn).join(', ') + '.' : '');
+}
+async function compartilha() {
+  const t = textoResumo();
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(t); toast('Resumo copiado. Cole onde quiser mandar.'); } catch (e) { toast(t); }
+}
+function renderConferir(box) {
+  const at = ativos(), sus = at.filter(suspeito).length, bons = at.length - sus;
+  box.dataset.id = '';
+  box.innerHTML = '<div class="cab"><span class="redondo vazio" aria-hidden="true"></span>' +
+    '<div class="tit"><b>Confira ' + (sus > 1 ? sus + ' pinos' : '1 pino') + '</b><span class="pilula">' + at.length + ' endereços hoje</span></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    '<p class="intro">' + (bons ? (bons > 1 ? 'Os outros ' + bons + ' já estão no lugar. ' : 'O outro já está no lugar. ') : '') +
+    'Toque num aviso para ver no mapa onde o pino caiu e onde fica o número.</p>';
+}
 function progresso() {
   let tot = 0, ok = 0;
   const feitos = new Set(S.est.tns);
@@ -609,14 +721,12 @@ function emDestaque() {
 function renderProx() {
   const box = $('prox'), vis = visiveis(), id = emDestaque();
   box.dataset.id = id || '';
-  if (!id) {
-    const nao = S.est.naoDeu.length;
-    box.innerHTML = '<div class="cab"><span class="redondo" aria-hidden="true"></span><div class="tit"><b>Nada para entregar agora</b></div>' +
-      '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
-      '<p class="fim">' + (nao ? nao + (nao > 1 ? ' endereços ficaram' : ' endereço ficou') + ' em "Não deu". Dá para tentar de novo pela lista.' : 'Tudo entregue. Bom descanso.') + '</p>';
-    return;
-  }
-  const p = S.porId.get(id), k = vis.indexOf(id), prim = k === 0, n = p.pacotes.length;
+  if (conferindo()) { renderConferir(box); return; }
+  if (!id) { renderFim(box); return; }
+  const p = S.porId.get(id), k = vis.indexOf(id), prim = k === 0;
+  const feitos = new Set(S.est.tns), tns = p.pacotes.map((x) => x.tn).filter((t) => !feitos.has(t)), n = tns.length;
+  if (!S.marc || S.marc.id !== id) S.marc = { id, tns: new Set() };
+  const km_ = S.marc.tns.size, parcial = km_ > 0 && km_ < n;
   const pilula = p.paradas.length ? (p.paradas.length > 1 ? 'Paradas ' + p.paradas.join(', ') : 'Parada ' + p.paradas[0]) : 'Sem número de parada';
   const sub = [p.bairro, complementos(p)].filter(Boolean).join(' · ');
   const tags = [];
@@ -624,10 +734,12 @@ function renderProx() {
   if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'ponto pelo número' : 'pino corrigido') + '</span>');
   if (suspeito(p)) tags.push('<button class="tag bad" data-a="aviso">Pino suspeito: ver aviso</button>');
   if (!posicao(p)) tags.push('<span class="tag bad">sem pino: o Maps vai pelo endereço</span>');
-  const tns = p.pacotes.map((x) => x.tn);
-  const cods = tns.length <= 3
-    ? tns.map((t) => '<li class="cod"><span class="ic">' + IC.caixa + '</span><span>' + esc(t) + '</span></li>').join('')
-    : '<li class="cods"><p>' + n + ' pacotes neste endereço</p><div>' + tns.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div></li>';
+  const marcado = (t) => S.marc.tns.has(t);
+  const cods = n === 1
+    ? '<li class="cod"><span class="ic">' + IC.caixa + '</span><span>' + esc(tns[0]) + '</span></li>'
+    : '<li class="dica">Toque no código ao tirar o pacote do baú. Sem marcar nenhum, o Entregue vale para todos.</li>' + (n <= 3
+      ? tns.map((t) => '<li class="cod"><button data-a="marcar" data-tn="' + esc(t) + '" aria-pressed="' + marcado(t) + '"><span class="ck">' + IC.marca + '</span><span>' + esc(t) + '</span></button></li>').join('')
+      : '<li class="cods"><p>' + n + ' pacotes neste endereço</p><div>' + tns.map((t) => '<button data-a="marcar" data-tn="' + esc(t) + '" aria-pressed="' + marcado(t) + '">' + IC.marca + esc(t) + '</button>').join('') + '</div></li>');
   const tr = S.trechoDe && S.trechoDe.get(id);
   const grande = prim ? (tr == null ? 'Sem distância' : tr < 30 ? 'Aqui perto' : tr < 1000 ? Math.round(tr) + ' m' : km(tr)) : (k + 1) + 'ª da rota';
   const resto = vis.length - 1;
@@ -643,7 +755,9 @@ function renderProx() {
     (tags.length ? '<li class="tags">' + tags.join('') + '</li>' : '') + cods + '</ul>' +
     '<div class="resumo"><div><b>' + esc(grande) + '</b><small>' + esc(pequeno) + '</small></div>' +
     '<a class="bt maps" target="_blank" rel="noopener" href="' + esc(N.linksMaps([destino(p)])[0]) + '">' + IC.maps + 'Abrir no Maps</a></div>' +
-    '<div class="acoes"><button class="nao" data-a="nao">Não deu</button><button class="pri" data-a="ok">' + IC.ok + (n > 1 ? 'Entregue os ' + n : 'Entregue') + '</button></div>';
+    '<div class="acoes"><button class="nao" data-a="nao">Não deu</button><button class="pri" data-a="ok">' + IC.ok +
+    (parcial ? 'Entregue ' + km_ + ' de ' + n : n > 1 ? 'Entregue os ' + n : 'Entregue') + '</button>' +
+    (parcial ? '<p class="nota">' + (n - km_ > 1 ? 'Os outros ' + (n - km_) + ' vão' : 'O outro vai') + ' para "Não deu"</p>' : '') + '</div>';
 }
 function abreFolha(sim) {
   $('folha').classList.toggle('aberta', sim);
@@ -663,7 +777,18 @@ $('prox').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const id = $('prox').dataset.id, a = b.dataset.a;
-  if (a === 'ok' || a === 'nao') { S.sel = null; marca(id, a === 'ok' ? 'entregues' : 'naoDeu'); $('rola').scrollTop = 0; }
+  if (a === 'marcar') {
+    const t = b.dataset.tn;
+    if (S.marc.tns.has(t)) S.marc.tns.delete(t); else S.marc.tns.add(t);
+    renderProx();
+  } else if (a === 'ok') {
+    const sel = S.marc && S.marc.id === id ? Array.from(S.marc.tns) : [];
+    S.sel = null; S.marc = null;
+    if (sel.length) entregaParcial(id, sel); else marca(id, 'entregues');
+    $('rola').scrollTop = 0;
+  } else if (a === 'nao') { S.sel = null; S.marc = null; marca(id, 'naoDeu'); $('rola').scrollTop = 0; }
+  else if (a === 'compartilhar') compartilha();
+  else if (a === 'fechar') $('btZerar').click();
   else if (a === 'voltar') { S.sel = null; render(); }
   else if (a === 'lista') rolaPara($('titLista'));
   else if (a === 'mais') rolaPara($('barra'));
@@ -689,9 +814,16 @@ $('lista').addEventListener('click', (e) => {
   centraEm(li.dataset.id);
   mostra(li.dataset.id);
 });
+$('btComecar').addEventListener('click', () => {
+  S.est.conferido = true; S.sel = null;
+  salva(); abreFolha(false); $('rola').scrollTop = 0;
+  verTudo(); render();
+});
 $('avisos').addEventListener('click', (e) => {
   const b = e.target.closest('button'), card = e.target.closest('.aviso');
-  if (!b || !card) return;
+  if (!card) return;
+  // toque fora dos botões: mostra no mapa onde o pino caiu
+  if (!b) { if (!e.target.closest('iframe')) { centraEm(card.dataset.id); S.sel = card.dataset.id; desenha(); } return; }
   const id = card.dataset.id, c = S.conf.get(id);
   if (b.dataset.a === 'num' && c.numero) { S.cor[id] = [c.numero.lat, c.numero.lon, 'n']; grava('rota:correcoes', S.cor); recalcula(); }
   else if (b.dataset.a === 'mover') { modo({ tipo: 'mover', id }, 'Toque no mapa onde fica ' + S.porId.get(id).enderecoTexto); centraEm(id); }
@@ -981,6 +1113,25 @@ function desenha() {
     ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; trecho(pts[0], inicio);
     ctx.strokeStyle = cor('--acc'); ctx.fillStyle = '#fff'; ctx.lineWidth = 6;
     setas(trecho(pts[0], inicio), 45, 5);
+  }
+  if (conferindo()) {
+    pts.forEach((x) => {
+      const c = S.conf.get(x.p.id);
+      if (!suspeito(x.p) || !c || !c.pin) return;
+      const a = tela.apply(null, proj(c.pin[0], c.pin[1])), b = tela.apply(null, proj(x.pos.lat, x.pos.lon));
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 12) return;
+      ctx.save(); ctx.strokeStyle = cor('--bad'); ctx.lineWidth = 2.5; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = cor('--bad'); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(a[0], a[1], 7, 0, 7); ctx.fill(); ctx.stroke();
+      if (c.metros) {
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, txt = c.metros + ' m';
+        ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(txt).width + 16;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(mx - w / 2, my - 12, w, 24, 12) : ctx.rect(mx - w / 2, my - 12, w, 24); ctx.fill();
+        ctx.fillStyle = cor('--bad'); ctx.fillText(txt, mx, my + 1);
+      }
+    });
   }
   for (let k = pts.length - 1; k >= 0; k--) {
     const x = pts[k], t = tela.apply(null, proj(x.pos.lat, x.pos.lon)), r = k === 0 ? 15 : 12;
