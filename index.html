@@ -2,128 +2,180 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rota de entregas</title>
 <meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
-<meta name="theme-color" content="#06222e">
+<meta name="theme-color" content="#F2EFE9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-src https://maps.google.com https://www.google.com; form-action 'none'; base-uri 'none'">
 <link rel="icon" href="icone-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{color-scheme:light dark;
- --bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#4a6873,#9fc3cf);
- --panel:light-dark(#ffffff,#0c3242);--line:light-dark(#b9d6e0,#1e4d5f);--map:light-dark(#f4fbfd,#0a2a37);
- --rua:light-dark(#a9c3cc,#2f5a6a);--acc:#ff2e7e;--bad:#e8132f;--ok:light-dark(#0b7a55,#3fd29b);--eu:light-dark(#1a62e8,#5c9bff)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;
+ --acc:#0040DD;--tinta:rgba(0,64,221,.12);--bad:#AE0018;--ok:#248A3D;--eu:#0A84FF;
+ --ink:#1C1C1E;--soft:#55555A;--bg:#FFFFFF;--line:rgba(60,60,67,.16);
+ --map:#F2EFE9;--rua:#FFFFFF;--ruaBorda:#D6D1C6;--feito:#B4AFA5;
+ --vidro:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.3));
+ --vidroFolha:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.24));
+ --cartao:rgba(118,118,128,.1);--botao:rgba(255,255,255,.42);--aro:rgba(255,255,255,.7)}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
-h1,h2,.n{font-family:inherit;font-weight:700;letter-spacing:-.01em}
-button,label.bt,a.bt{font:600 16px/1 system-ui,"Segoe UI",Roboto,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--ink);
- background:var(--panel);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none}
-button:focus-visible,a:focus-visible,label.bt:focus-within{outline:3px solid var(--acc);outline-offset:2px}
-.pri{background:var(--ink);color:var(--bg)}
-.ace{background:var(--acc);border-color:var(--acc);color:#fff}
-header{position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-header h1{font-size:22px;margin:0;line-height:1.05}
-header .st{flex:1;font-size:14px;opacity:.9}
-header label.bt{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+html,body{height:100%}
+body{margin:0;background:var(--map);color:var(--ink);font:16px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-weight:700;letter-spacing:-.01em}
+button,label.bt,a.bt{font-family:inherit;font-size:16px;font-weight:600;line-height:1.1;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.9);
+ background:var(--botao);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,label.bt:focus-within,summary:focus-visible{outline:3px solid var(--eu);outline-offset:2px}
+svg{flex:none}
+.pri{background:var(--acc);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(0,64,221,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.vidro{background:var(--vidro);-webkit-backdrop-filter:blur(14px) saturate(220%);backdrop-filter:blur(14px) saturate(220%);box-shadow:0 6px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+#mapa{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#topo{position:fixed;z-index:4;top:calc(12px + env(safe-area-inset-top));left:12px;max-width:calc(100% - 96px);height:44px;padding:0 16px 0 10px;border-radius:22px;display:flex;align-items:center;gap:9px}
+#topo .st{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anel{--p:0;width:24px;height:24px;flex:none;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p) * 1%),rgba(60,60,67,.18) 0);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 4px))}
+#lado{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#lado>label.bt{width:56px;height:52px;min-height:0;padding:0;border:0;border-radius:26px;flex-direction:column;gap:2px;font-size:10.5px}
 #arquivo{position:absolute;opacity:0;width:1px;height:1px}
-main{max-width:1240px;margin:0 auto;padding:0 0 120px}
-#vazio{padding:40px 20px;text-align:center}
-#vazio h2{font-size:34px;line-height:1.05;margin:0 0 12px}
-#vazio p{max-width:34em;margin:0 auto 20px;color:var(--soft)}
-#caixaMapa{position:relative;height:46vh;min-height:280px;background:var(--map);border-bottom:2px solid var(--line)}
-#mapa{width:100%;height:100%;display:block;touch-action:none}
-#flut{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px}
-#flut button{min-width:44px;padding:0 12px;font-size:14px}
-#modo{display:none;position:absolute;left:10px;right:10px;top:10px;background:var(--acc);color:#fff;border-radius:12px;padding:10px 12px;font-weight:600;gap:8px;align-items:center}
-#modo.on{display:flex}#modo span{flex:1}#modo button{border-color:#fff;background:transparent;color:#fff;min-height:36px}
-#partida{padding:10px 14px 0;font-size:14px;color:var(--soft)}
-#partida b{color:var(--ink)}
-#avisos{padding:0 14px}
-.aviso{background:var(--panel);border:2px solid var(--bad);border-radius:14px;padding:12px;margin:10px 0}
-.aviso h3{margin:0 0 4px;font-size:17px}.aviso p{margin:0 0 10px;font-size:14px;color:var(--soft)}
+#flut{width:60px;padding:4px 0;border-radius:30px;display:flex;flex-direction:column;align-items:center}
+#flut button{width:56px;height:54px;min-height:0;padding:0;border:0;border-radius:24px;background:transparent;flex-direction:column;gap:3px;font-size:10.5px}
+#flut button span,#lado>label.bt span{line-height:1.05;text-align:center}
+#btSeguir svg{color:var(--acc)}
+#flut button.pri{background:var(--acc);color:#fff;box-shadow:none}#flut button.pri svg{color:#fff}
+#pilha{position:fixed;z-index:6;left:12px;right:84px;top:calc(66px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;pointer-events:none}#pilha>*{pointer-events:auto}
+#modo{display:none;background:var(--acc);color:#fff;border-radius:20px;padding:10px 12px;font-weight:600;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#modo.on{display:flex}#modo span{flex:1;font-size:15px}#modo button{border-color:rgba(255,255,255,.8);background:transparent;color:#fff;min-height:36px;border-radius:18px}
+#folha{position:fixed;z-index:3;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60vh;max-height:min(60dvh,560px);display:flex;flex-direction:column;overflow:hidden;
+ border-radius:36px;background:var(--vidroFolha);-webkit-backdrop-filter:blur(26px) saturate(230%);backdrop-filter:blur(26px) saturate(230%);
+ box-shadow:0 12px 40px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35)}
+#folha.aberta{max-height:calc(100vh - 76px);max-height:calc(100dvh - 76px - env(safe-area-inset-top))}
+#puxa{flex:none;width:100%;height:24px;min-height:0;padding:0;border:0;border-radius:0;background:transparent}
+#puxa span{display:block;width:36px;height:5px;border-radius:3px;background:rgba(60,60,67,.3)}
+#rola{overflow-y:auto;overscroll-behavior:contain;padding:0 14px 14px;-webkit-overflow-scrolling:touch}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cab .tit{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.cab .tit b{font-size:17px;font-weight:600}
+.redondo{width:44px;height:44px;padding:0;border-radius:22px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.pilula{font-size:12px;font-weight:600;color:var(--acc);background:var(--tinta);padding:2px 9px;border-radius:9px}
+.voltar{display:flex;margin:10px auto 0;min-height:36px;font-size:14px;color:var(--acc);background:var(--tinta);border-color:transparent}
+.grupo{margin:12px 0 0;padding:4px 14px;list-style:none;border-radius:22px;background:var(--cartao);border:1px solid var(--aro)}
+.grupo>li{padding:10px 0;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.grupo>li:last-child{border-bottom:0}
+.ic{width:30px;height:30px;border-radius:15px;flex:none;display:grid;place-items:center;background:rgba(120,120,128,.16);color:#3A3A3C}
+.ic.azul{background:var(--acc);color:#fff}.ic.verm{background:var(--bad);color:#fff}
+.end b{display:block;font-size:19px;font-weight:600;letter-spacing:-.2px}
+.end small{display:block;font-size:14px;color:var(--soft)}
+.cod span{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+.grupo>li.cods{flex-direction:column;align-items:stretch;gap:8px}
+.cods p{margin:0;font-size:14px;color:var(--soft)}
+.cods div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cods div span{background:rgba(255,255,255,.55);border-radius:10px;padding:7px 4px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:inline-flex;align-items:center;min-height:24px;font-size:12px;font-weight:600;border-radius:12px;padding:2px 9px;border:0;background:var(--tinta);color:var(--acc)}
+.tag.bad{background:rgba(174,0,24,.1);color:var(--bad)}.tag.ok{background:rgba(36,138,61,.12);color:#1D6E31}
+button.tag{min-height:30px;box-shadow:none}
+.resumo{margin-top:12px;border-radius:22px;background:var(--cartao);border:1px solid var(--aro);padding:12px 12px 12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.resumo b{display:block;font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.resumo small{display:block;font-size:14px;color:var(--soft)}
+.resumo .maps{height:52px;min-height:0;padding:0 14px;border-radius:18px;background:var(--tinta);color:var(--acc);flex-direction:column;gap:2px;font-size:14px;flex:none}
+.acoes{display:flex;gap:10px;position:sticky;bottom:0;z-index:1;margin:2px -14px 0;padding:10px 14px 0;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
+.acoes button{height:52px;border-radius:26px;font-size:17px}
+.acoes .nao{flex:1}.acoes .pri{flex:2}
+.fim{margin:12px 4px 4px;text-align:center;color:var(--soft);font-size:15px}
+.sec{margin:20px 4px 8px;font-size:15px;font-weight:600;color:var(--soft)}
+.aviso{background:rgba(255,255,255,.6);border:1.5px solid rgba(174,0,24,.45);border-radius:22px;padding:12px;margin:0 0 10px}
+.aviso h3{margin:0 0 4px;font-size:16px}.aviso p{margin:0 0 10px;font-size:14px;color:var(--soft)}
 .aviso .gtit{margin:0 0 4px;font-size:13px}
-.aviso .gbox{position:relative;overflow:hidden;aspect-ratio:4/3;max-width:480px;margin:0 -8px 10px;border-radius:10px;background:#e5e3df}
+.aviso .gbox{position:relative;overflow:hidden;aspect-ratio:4/3;max-width:480px;margin:0 0 10px;border-radius:14px;background:#e5e3df}
 .aviso .gbox iframe{position:absolute;left:0;top:0;width:400px;height:300px;border:0;transform-origin:0 0}
-.aviso .bts{display:flex;gap:8px;flex-wrap:wrap}.aviso button{font-size:14px;min-height:40px;padding:0 12px}
-#barra{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--panel);border-top:2px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center}
-#barra a.bt{flex:1}
-#barra .sw{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
-#barra input{width:22px;height:22px;accent-color:var(--acc)}
-ol#lista{list-style:none;margin:0;padding:0 14px}
-li.pt{background:var(--panel);border:2px solid var(--line);border-radius:14px;margin:10px 0;padding:12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
-li.pt.sel{border-color:var(--acc)}
-li.pt .n{width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:18px;font-weight:700}
-li.pt:first-child .n{background:var(--acc);color:#fff}
-li.pt .end{margin:0;font-weight:600;font-size:17px;line-height:1.3}
-li.pt .meta{margin:0;font-size:14px;color:var(--soft)}
-li.pt .comp{margin:0;font-size:13px;color:var(--soft);font-style:italic}
-li.pt .bts{grid-column:1/-1;display:flex;gap:8px;margin-top:6px}
-li.pt .bts button{flex:1}li.pt .bts a.bt{flex:none;font-size:14px}
-.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:1px 6px;margin-right:4px;border:1px solid currentColor}
-.tag.bad{color:var(--bad)}.tag.ok{color:var(--ok)}.tag.ace{color:var(--acc)}
-details{margin:14px;background:var(--panel);border-radius:14px;border:2px solid var(--line);padding:4px 12px}
-summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
-details ul{list-style:none;padding:0;margin:0 0 10px}details li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
-details li button{min-height:36px;font-size:14px;padding:0 10px}
-textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;background:var(--map);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px}
-.linha{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.zerar{color:var(--bad);border-color:var(--bad)}
-footer{font-size:13px;color:var(--soft);padding:10px 14px}
-#toast{position:fixed;left:14px;right:14px;bottom:84px;z-index:9;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 14px;display:none;gap:10px;align-items:center;font-size:15px}
-#toast.on{display:flex}#toast span{flex:1}#toast button{background:transparent;color:var(--bg);border-color:var(--bg);min-height:38px}
+.aviso .bts{display:flex;gap:8px;flex-wrap:wrap}.aviso button{font-size:14px;min-height:40px;padding:0 14px}
+ol#lista{list-style:none;margin:0;padding:4px 6px;border-radius:22px;background:var(--cartao);border:1px solid var(--aro)}
+li.pt{border-bottom:1px solid var(--line)}li.pt:last-child{border-bottom:0}
+li.pt>button{width:100%;min-height:56px;padding:8px;border:0;border-radius:16px;background:transparent;justify-content:flex-start;gap:12px;text-align:left;font-weight:400}
+li.pt.sel>button{background:var(--tinta)}
+li.pt .n{width:32px;height:32px;border-radius:16px;flex:none;display:grid;place-items:center;font-size:14px;font-weight:700;background:#fff;color:var(--ink)}
+li.pt .n.prim{background:var(--acc);color:#fff}li.pt .n.bad{background:var(--bad);color:#fff}
+li.pt .txt{display:flex;flex-direction:column;gap:3px;flex:1}
+li.pt .txt b{font-size:16px;font-weight:600;line-height:1.25}
+li.pt .txt small{font-size:13px;color:var(--soft)}
+details{margin:12px 0 0;border-radius:22px;background:var(--cartao);border:1px solid var(--aro);padding:2px 14px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details ul{list-style:none;padding:0;margin:0 0 10px}
+details li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+details li button{min-height:36px;font-size:14px;padding:0 12px}
+details p{font-size:14px;color:var(--soft)}
+textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;background:rgba(255,255,255,.6);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:8px}
+.opcoes{margin-top:12px;display:flex;gap:10px;align-items:center;padding:10px;border-radius:22px;background:var(--cartao);border:1px solid var(--aro)}
+.opcoes a.bt{flex:1;font-size:15px}
+.sw{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;padding-right:4px}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+#partida{margin:10px 4px 0;font-size:13px;color:var(--soft)}#partida b{color:var(--ink);font-weight:600}
+.linha{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.zerar{color:var(--bad)}
+footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
+#toast{background:rgba(28,28,30,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+ color:#fff;border-radius:20px;padding:10px 12px 10px 16px;display:none;gap:10px;align-items:center;font-size:15px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+#toast.on{display:flex}#toast span{flex:1}#toast button{background:rgba(255,255,255,.16);color:#fff;border-color:transparent;min-height:36px}
+#vazio{padding:2px 6px 6px;text-align:center}
+#vazio h2{font-size:26px;line-height:1.1;margin:4px 0 10px;letter-spacing:-.3px}
+#vazio p{margin:0 auto 16px;color:var(--soft);font-size:15px;max-width:30em}
+#vazio label.bt{height:52px;padding:0 24px;border-radius:26px;font-size:17px}
+#vazio .teste{font-size:13px;margin:14px auto 0}
 .oculto{display:none!important}
-@media(min-width:900px){#app{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}#caixaMapa{height:calc(100vh - 64px);position:sticky;top:64px}}
-@media(prefers-reduced-motion:no-preference){li.pt{transition:border-color .2s}}
+@media(min-width:900px){#folha{left:16px;right:auto;width:400px;top:calc(68px + env(safe-area-inset-top));bottom:16px;max-height:none}#folha.aberta{max-height:none}#puxa{display:none}#rola{padding-top:14px}}
+@media(max-height:720px){#flut button span,#lado>label.bt span{display:none}#flut button{height:44px}#lado>label.bt{height:44px;width:44px}}
+@media(prefers-reduced-transparency:reduce){.vidro,#folha{background:rgba(250,250,250,.96);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.vidro,#folha{background:rgba(250,250,250,.94)}}
+@media(prefers-reduced-motion:no-preference){#folha{transition:max-height .25s ease}}
 </style>
 </head>
 <body>
-<header>
- <h1>Rota</h1>
- <span class="st" id="status">Abra a planilha do dia</span>
- <label class="bt" for="arquivo">Abrir planilha</label>
- <input type="file" id="arquivo" accept=".xlsx,.xls,.csv">
-</header>
-<main>
- <section id="vazio">
-  <h2>Sua rota, refeita a cada entrega</h2>
-  <p>Abra a planilha que o SPX manda. A página confere os pinos, monta a ordem pelas ruas de verdade e recalcula quando você marca "Entregue". A planilha não sai do seu celular.</p>
-  <label class="bt ace" for="arquivo">Abrir planilha do dia</label>
-  <p id="carregandoMapa" style="margin-top:16px">Carregando mapa de ruas…</p>
- </section>
- <div id="app" class="oculto">
-  <div id="caixaMapa">
-   <canvas id="mapa" aria-label="Mapa da rota"></canvas>
-   <div id="modo"><span id="modoTxt"></span><button id="modoSair">Cancelar</button></div>
-   <div id="flut">
-    <button id="btSeguir" title="Seguir minha posição ao vivo" aria-pressed="false">Seguir</button>
-    <button id="btGps" title="Usar meu GPS como partida">GPS</button>
-    <button id="btAqui" title="Marcar no mapa onde estou">Estou aqui</button>
-    <button id="btFechar" title="Marcar rua onde carro não passa">Rua fechada</button>
-    <button id="btCentro" title="Mostrar a rota inteira">Ver tudo</button>
-   </div>
-  </div>
-  <div>
-   <div id="partida"></div>
+<canvas id="mapa" aria-label="Mapa da rota"></canvas>
+<input type="file" id="arquivo" accept=".xlsx,.xls,.csv">
+<div id="topo" class="vidro"><span id="anel" class="anel oculto" aria-hidden="true"></span><span class="st" id="status">Abra a planilha do dia</span></div>
+<div id="lado">
+ <div id="flut" class="vidro">
+  <button id="btSeguir" title="Seguir minha posição ao vivo" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 3.5L3 10.6l7.2 2.2 2.2 7.2z" fill="currentColor" stroke="none"/></svg><span>Seguir</span></button>
+  <button id="btGps" title="Usar meu GPS como partida"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>GPS</span></button>
+  <button id="btAqui" title="Marcar no mapa onde estou"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span>Estou aqui</span></button>
+  <button id="btFechar" title="Marcar rua onde carro não passa"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="6" rx="1.5"/><path d="M7 8l4 6M13 8l4 6M6 14v6M18 14v6"/></svg><span>Rua fechada</span></button>
+  <button id="btCentro" title="Mostrar a rota inteira"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Ver tudo</span></button>
+ </div>
+</div>
+<section id="folha" aria-label="Paradas">
+ <button id="puxa" aria-expanded="false" aria-label="Abrir a lista inteira"><span></span></button>
+ <div id="rola">
+  <section id="vazio">
+   <h2>Sua rota, refeita a cada entrega</h2>
+   <p>Abra a planilha que o SPX manda. A página confere os pinos, monta a ordem pelas ruas de verdade e recalcula quando você marca "Entregue". A planilha não sai do seu celular.</p>
+   <label class="bt pri" for="arquivo">Abrir planilha do dia</label>
+   <p id="carregandoMapa" style="margin-top:16px">Carregando mapa de ruas…</p>
+  </section>
+  <div id="app" class="oculto">
+   <div id="prox"></div>
+   <h3 id="titAvisos" class="sec oculto">Pinos para conferir</h3>
    <section id="avisos"></section>
+   <h3 id="titLista" class="sec">Todas as paradas</h3>
    <ol id="lista"></ol>
    <details id="secNao"><summary id="sumNao">Não deu (0)</summary><ul id="listaNao"></ul></details>
    <details id="secOk"><summary id="sumOk">Entregues (0)</summary><ul id="listaOk"></ul></details>
+   <div id="barra" class="opcoes oculto">
+    <a class="bt pri" id="btMaps" href="#" target="_blank" rel="noopener">Abrir próximos 10 no Maps</a>
+    <label class="sw"><input type="checkbox" id="sacos"> Sacos</label>
+   </div>
+   <div id="partida"></div>
    <details><summary>Correções de pino (backup)</summary>
-    <p style="font-size:14px;color:var(--soft)">As correções ficam neste celular e valem nos próximos dias. Copie e guarde em algum lugar de vez em quando.</p>
+    <p>As correções ficam neste celular e valem nos próximos dias. Copie e guarde em algum lugar de vez em quando.</p>
     <div class="linha"><button id="btCopiar">Copiar correções</button><button id="btColar">Colar correções</button></div>
     <textarea id="txtCor" aria-label="Correções em texto"></textarea>
    </details>
-   <div class="linha" style="margin:14px"><button id="btZerar" class="zerar">Zerar esta lista</button></div>
+   <div class="linha"><label class="bt" for="arquivo">Abrir outra planilha</label><button id="btZerar" class="zerar">Zerar esta lista</button></div>
    <footer>Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas.</footer>
   </div>
  </div>
-</main>
-<nav id="barra" class="oculto">
- <a class="bt pri" id="btMaps" href="#" target="_blank" rel="noopener">Abrir próximos 10 no Maps</a>
- <label class="sw"><input type="checkbox" id="sacos"> Sacos</label>
-</nav>
-<div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
+</section>
+<div id="pilha">
+ <div id="modo"><span id="modoTxt"></span><button id="modoSair">Cancelar</button></div>
+ <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
+</div>
 
 <script src="xlsx.full.min.js"></script>
 <script src="nucleo.js"></script>
@@ -495,29 +547,30 @@ window.addEventListener('resize', escalaGoogle);
 
 function render() {
   const at = ativos();
-  const pac = at.reduce((s, p) => s + p.pacotes.length, 0);
-  status(pac ? pac + (pac > 1 ? ' pacotes' : ' pacote') + ' · ' + at.length + ' pontos · ' + km(S.metros) : 'Tudo entregue!');
+  progresso();
   $('partida').innerHTML = S.partidaUsada ? 'Saindo de: <b>' + esc(textoPartida()) + '</b>' : '';
 
   renderAvisos(at);
+  $('titAvisos').classList.toggle('oculto', !at.some(suspeito));
 
-  $('lista').innerHTML = visiveis().map((id, k) => {
+  const vis = visiveis(), dest = emDestaque();
+  $('titLista').textContent = 'Todas as paradas (' + vis.length + ')';
+  $('lista').innerHTML = vis.map((id, k) => {
     const p = S.porId.get(id);
     const tags = [];
-    if (p.dezena != null) tags.push('<span class="tag">saco ' + p.dezena + '-' + (p.dezena + 9) + '</span>');
-    if (S.pegos.has(id)) tags.push('<span class="tag ace">no caminho</span>');
+    if (S.est.sacos && p.dezena != null) tags.push('<span class="tag">saco ' + p.dezena + '-' + (p.dezena + 9) + '</span>');
+    if (S.pegos.has(id)) tags.push('<span class="tag">no caminho</span>');
     if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'pelo número' : 'pino corrigido') + '</span>');
     if (suspeito(p)) tags.push('<span class="tag bad">pino suspeito</span>');
     if (!posicao(p)) tags.push('<span class="tag bad">sem pino</span>');
     const tr = S.trechoDe && S.trechoDe.get(id);
     const dist = tr != null ? ' · a ' + (tr < 1000 ? Math.round(tr) + ' m' : km(tr)) : '';
-    const comp = complementos(p);
-    return '<li class="pt' + (S.sel === id ? ' sel' : '') + '" data-id="' + esc(id) + '"><span class="n">' + (k + 1) + '</span><div>' +
-      '<p class="end">' + esc(p.enderecoTexto) + '</p><p class="meta">' + esc(linhaParadas(p) + dist) + '</p>' +
-      (comp ? '<p class="comp">' + esc(comp) + '</p>' : '') + (tags.length ? '<p class="meta">' + tags.join('') + '</p>' : '') +
-      '</div><div class="bts"><button class="pri" data-a="ok">Entregue</button><button data-a="nao">Não deu</button>' +
-      '<a class="bt" target="_blank" rel="noopener" href="' + esc(N.linksMaps([destino(p)])[0]) + '">Maps</a></div></li>';
+    const n = 'n' + (k === 0 ? ' prim' : '') + (suspeito(p) ? ' bad' : '');
+    return '<li class="pt' + (id === dest ? ' sel' : '') + '" data-id="' + esc(id) + '"><button><span class="' + n + '">' + (k + 1) + '</span><span class="txt">' +
+      '<b>' + esc(p.enderecoTexto) + '</b><small>' + esc(linhaParadas(p) + dist) + '</small>' +
+      (tags.length ? '<span class="tags">' + tags.join('') + '</span>' : '') + '</span></button></li>';
   }).join('');
+  renderProx();
 
   const nao = S.est.naoDeu.map((id) => S.porId.get(id)).filter(Boolean);
   $('sumNao').textContent = 'Não deu (' + nao.length + ')';
@@ -532,14 +585,109 @@ function render() {
   desenha();
 }
 
+/* ---------- folha de vidro: parada em destaque ---------- */
+const IC = {
+  pino: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" stroke-width="2.4"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  caixa: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
+  lista: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
+  mais: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
+  maps: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
+  ok: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="19" height="19" stroke-width="2.8"><path d="M4 12.5l5 5L20 6.5"/></svg>'
+};
+function progresso() {
+  let tot = 0, ok = 0;
+  const feitos = new Set(S.est.tns);
+  S.pontos.forEach((p) => p.pacotes.forEach((x) => { tot++; if (feitos.has(x.tn)) ok++; }));
+  status(tot && ok === tot ? 'Tudo entregue!' : ok + ' de ' + tot + ' entregues');
+  $('anel').classList.remove('oculto');
+  $('anel').style.setProperty('--p', tot ? (ok / tot * 100).toFixed(1) : '0');
+}
+function emDestaque() {
+  const vis = visiveis();
+  return S.sel && vis.includes(S.sel) ? S.sel : (vis[0] || null);
+}
+function renderProx() {
+  const box = $('prox'), vis = visiveis(), id = emDestaque();
+  box.dataset.id = id || '';
+  if (!id) {
+    const nao = S.est.naoDeu.length;
+    box.innerHTML = '<div class="cab"><span class="redondo" aria-hidden="true"></span><div class="tit"><b>Nada para entregar agora</b></div>' +
+      '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+      '<p class="fim">' + (nao ? nao + (nao > 1 ? ' endereços ficaram' : ' endereço ficou') + ' em "Não deu". Dá para tentar de novo pela lista.' : 'Tudo entregue. Bom descanso.') + '</p>';
+    return;
+  }
+  const p = S.porId.get(id), k = vis.indexOf(id), prim = k === 0, n = p.pacotes.length;
+  const pilula = p.paradas.length ? (p.paradas.length > 1 ? 'Paradas ' + p.paradas.join(', ') : 'Parada ' + p.paradas[0]) : 'Sem número de parada';
+  const sub = [p.bairro, complementos(p)].filter(Boolean).join(' · ');
+  const tags = [];
+  if (S.pegos.has(id)) tags.push('<span class="tag">no caminho</span>');
+  if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'ponto pelo número' : 'pino corrigido') + '</span>');
+  if (suspeito(p)) tags.push('<button class="tag bad" data-a="aviso">Pino suspeito: ver aviso</button>');
+  if (!posicao(p)) tags.push('<span class="tag bad">sem pino: o Maps vai pelo endereço</span>');
+  const tns = p.pacotes.map((x) => x.tn);
+  const cods = tns.length <= 3
+    ? tns.map((t) => '<li class="cod"><span class="ic">' + IC.caixa + '</span><span>' + esc(t) + '</span></li>').join('')
+    : '<li class="cods"><p>' + n + ' pacotes neste endereço</p><div>' + tns.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div></li>';
+  const tr = S.trechoDe && S.trechoDe.get(id);
+  const grande = prim ? (tr == null ? 'Sem distância' : tr < 30 ? 'Aqui perto' : tr < 1000 ? Math.round(tr) + ' m' : km(tr)) : (k + 1) + 'ª da rota';
+  const resto = vis.length - 1;
+  const pequeno = prim ? (tr != null && tr >= 30 ? 'pelas ruas · ' : '') + 'depois desta, ' + resto + (resto === 1 ? ' ponto' : ' pontos') + (S.metros ? ' · ' + km(S.metros) : '')
+    : 'Fora da ordem: a rota refaz depois';
+  box.innerHTML = '<div class="cab">' +
+    '<button class="redondo" data-a="lista" aria-label="Ver todas as paradas">' + IC.lista + '</button>' +
+    '<div class="tit"><b>' + (prim ? 'Próxima parada' : 'Parada escolhida') + '</b><span class="pilula">' + esc(pilula) + '</span></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    (prim ? '' : '<button class="voltar" data-a="voltar">Voltar para a próxima parada</button>') +
+    '<ul class="grupo">' +
+    '<li class="end"><span class="ic ' + (suspeito(p) ? 'verm' : 'azul') + '">' + IC.pino + '</span><span><b>' + esc(p.enderecoTexto) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></li>' +
+    (tags.length ? '<li class="tags">' + tags.join('') + '</li>' : '') + cods + '</ul>' +
+    '<div class="resumo"><div><b>' + esc(grande) + '</b><small>' + esc(pequeno) + '</small></div>' +
+    '<a class="bt maps" target="_blank" rel="noopener" href="' + esc(N.linksMaps([destino(p)])[0]) + '">' + IC.maps + 'Abrir no Maps</a></div>' +
+    '<div class="acoes"><button class="nao" data-a="nao">Não deu</button><button class="pri" data-a="ok">' + IC.ok + (n > 1 ? 'Entregue os ' + n : 'Entregue') + '</button></div>';
+}
+function abreFolha(sim) {
+  $('folha').classList.toggle('aberta', sim);
+  $('puxa').setAttribute('aria-expanded', sim ? 'true' : 'false');
+  $('puxa').setAttribute('aria-label', sim ? 'Recolher a lista' : 'Abrir a lista inteira');
+}
+const suave = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+function rolaPara(el) { abreFolha(true); if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: suave() }), 30); }
+// parada escolhida na lista ou no mapa vai para o destaque, com a folha recolhida
+function mostra(id) { S.sel = id; abreFolha(false); $('rola').scrollTop = 0; render(); }
+$('puxa').addEventListener('click', () => {
+  const abrir = !$('folha').classList.contains('aberta');
+  abreFolha(abrir);
+  if (!abrir) $('rola').scrollTop = 0;
+});
+$('prox').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const id = $('prox').dataset.id, a = b.dataset.a;
+  if (a === 'ok' || a === 'nao') { S.sel = null; marca(id, a === 'ok' ? 'entregues' : 'naoDeu'); $('rola').scrollTop = 0; }
+  else if (a === 'voltar') { S.sel = null; render(); }
+  else if (a === 'lista') rolaPara($('titLista'));
+  else if (a === 'mais') rolaPara($('barra'));
+  else if (a === 'aviso') rolaPara(document.querySelector('#avisos .aviso[data-id="' + CSS.escape(id) + '"]'));
+});
+// area do mapa que a folha nao cobre: e ali que a rota e o carro ficam centrados
+function area() {
+  if (matchMedia('(min-width: 900px)').matches) {
+    const esq = 432, dir = 84;
+    V.ox = esq + (V.w - esq - dir) / 2; V.oy = V.h / 2;
+    V.aw = Math.max(80, V.w - esq - dir - 40); V.ah = Math.max(80, V.h - 120);
+  } else {
+    const topo = 64, fundo = V.h - Math.min(V.h * 0.6, 560) - 8, dir = 72;
+    V.ox = (V.w - dir) / 2; V.oy = (topo + fundo) / 2;
+    V.aw = Math.max(80, V.w - dir - 40); V.ah = Math.max(80, fundo - topo - 30);
+  }
+}
+
 /* ---------- botoes ---------- */
 $('lista').addEventListener('click', (e) => {
   const li = e.target.closest('li.pt');
-  if (!li) return;
-  const id = li.dataset.id, a = e.target.closest('button') && e.target.closest('button').dataset.a;
-  if (a === 'ok') marca(id, 'entregues');
-  else if (a === 'nao') marca(id, 'naoDeu');
-  else if (!e.target.closest('a')) { S.sel = id; centraEm(id); render(); }
+  if (!li || !e.target.closest('button')) return;
+  centraEm(li.dataset.id);
+  mostra(li.dataset.id);
 });
 $('avisos').addEventListener('click', (e) => {
   const b = e.target.closest('button'), card = e.target.closest('.aviso');
@@ -602,6 +750,7 @@ $('btZerar').addEventListener('click', () => {
 
 function modo(m, texto, botao) {
   S.modo = m;
+  document.body.classList.toggle('com-modo', !!m);
   $('modo').classList.toggle('on', !!m);
   $('modoTxt').textContent = texto || '';
   $('modoSair').textContent = botao || 'Cancelar';
@@ -706,10 +855,10 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- desenho do mapa ---------- */
 const cv = $('mapa'), ctx = cv.getContext('2d');
-const V = { s: 0.4, cx: -41.95 * N.MX, cy: 18.857 * N.MY, w: 300, h: 300 };
+const V = { s: 0.4, cx: -41.95 * N.MX, cy: 18.857 * N.MY, w: 300, h: 300, ox: 150, oy: 150, aw: 240, ah: 240 };
 function proj(lat, lon) { return [lon * N.MX, -lat * N.MY]; }
-function tela(x, y) { return [(x - V.cx) * V.s + V.w / 2, (y - V.cy) * V.s + V.h / 2]; }
-function mundo(px, py) { return [(px - V.w / 2) / V.s + V.cx, (py - V.h / 2) / V.s + V.cy]; }
+function tela(x, y) { return [(x - V.cx) * V.s + V.ox, (y - V.cy) * V.s + V.oy]; }
+function mundo(px, py) { return [(px - V.ox) / V.s + V.cx, (py - V.oy) / V.s + V.cy]; }
 const sonda = document.createElement('i');
 sonda.style.display = 'none';
 document.body.appendChild(sonda);
@@ -718,7 +867,7 @@ function cor(nome) { sonda.style.color = 'var(' + nome + ')'; return getComputed
 function redimensiona() {
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   if (!r.width) return;
-  V.w = r.width; V.h = r.height;
+  V.w = r.width; V.h = r.height; area();
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   desenha();
@@ -733,7 +882,7 @@ function verTudo() {
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
   pts.forEach((p) => { const q = proj(p.lat, p.lon); a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); });
   V.cx = (a + c) / 2; V.cy = (b + d) / 2;
-  V.s = Math.min(3, Math.max(0.02, Math.min((V.w - 60) / Math.max(c - a, 50), (V.h - 60) / Math.max(d - b, 50))));
+  V.s = Math.min(3, Math.max(0.02, Math.min(V.aw / Math.max(c - a, 50), V.ah / Math.max(d - b, 50))));
 }
 function centraEm(id) {
   const p = S.porId.get(id), pos = p && posicao(p);
@@ -749,14 +898,15 @@ function desenha() {
   ctx.fillStyle = cor('--map'); ctx.fillRect(0, 0, V.w, V.h);
   if (S.idx && caixas) {
     const m0 = mundo(0, 0), m1 = mundo(V.w, V.h);
-    ctx.strokeStyle = cor('--rua'); ctx.lineWidth = Math.max(1, Math.min(4, V.s * 6)); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const lw = Math.max(1.5, Math.min(7, V.s * 7)); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath();
     S.idx.linhas.forEach((l, e) => {
       const c = caixas[e];
       if (c[2] < m0[0] || c[0] > m1[0] || c[3] < m0[1] || c[1] > m1[1]) return;
       l.forEach((i, k) => { const t = tela(S.idx.x[i], -S.idx.y[i]); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); });
     });
-    ctx.stroke();
+    ctx.strokeStyle = cor('--ruaBorda'); ctx.lineWidth = lw + 2; ctx.stroke();
+    ctx.strokeStyle = cor('--rua'); ctx.lineWidth = lw; ctx.stroke();
     // ruas que o Felipe marcou como "aqui nao passa carro": tracejado vermelho
     const fech = N.arestasDasChaves(S.idx, S.fechadas);
     if (fech.length) {
@@ -787,7 +937,7 @@ function desenha() {
     const p = S.porId.get(id), pos = p && posicao(p);
     if (!pos) return;
     const t = tela.apply(null, proj(pos.lat, pos.lon));
-    ctx.fillStyle = cor('--rua'); ctx.beginPath(); ctx.arc(t[0], t[1], 4, 0, 7); ctx.fill();
+    ctx.fillStyle = cor('--feito'); ctx.beginPath(); ctx.arc(t[0], t[1], 4, 0, 7); ctx.fill();
   });
   const pts = visiveis().map((id) => { const p = S.porId.get(id); return { p, pos: posicao(p) }; }).filter((x) => x.pos);
   const inicio = S.partidaUsada;
@@ -823,20 +973,23 @@ function desenha() {
       }
     };
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = cor('--ink'); ctx.globalAlpha = 0.55; ctx.lineWidth = 3;
+    ctx.strokeStyle = cor('--acc'); ctx.globalAlpha = 0.38; ctx.lineWidth = 4;
     const resto = [];
     for (let k = pts.length - 1; k >= 1; k--) resto.push(trecho(pts[k], pts[k - 1].pos));
-    ctx.globalAlpha = 0.85; ctx.fillStyle = cor('--ink');
+    ctx.globalAlpha = 0.6; ctx.fillStyle = cor('--acc');
     resto.forEach((l) => setas(l, 70, 6));
-    ctx.globalAlpha = 1; ctx.strokeStyle = cor('--acc'); ctx.fillStyle = cor('--acc'); ctx.lineWidth = 5;
-    setas(trecho(pts[0], inicio), 45, 8);
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; trecho(pts[0], inicio);
+    ctx.strokeStyle = cor('--acc'); ctx.fillStyle = '#fff'; ctx.lineWidth = 6;
+    setas(trecho(pts[0], inicio), 45, 5);
   }
   for (let k = pts.length - 1; k >= 0; k--) {
     const x = pts[k], t = tela.apply(null, proj(x.pos.lat, x.pos.lon)), r = k === 0 ? 15 : 12;
-    ctx.fillStyle = suspeito(x.p) ? cor('--bad') : (k === 0 ? cor('--acc') : cor('--ink'));
+    const ruim = suspeito(x.p), forte = k === 0 || ruim;
+    ctx.fillStyle = ruim ? cor('--bad') : (k === 0 ? cor('--acc') : '#fff');
     ctx.beginPath(); ctx.arc(t[0], t[1], r, 0, 7); ctx.fill();
+    ctx.lineWidth = forte ? 3 : 1; ctx.strokeStyle = forte ? '#fff' : 'rgba(0,0,0,.3)'; ctx.stroke();
     if (S.sel === x.p.id) { ctx.strokeStyle = cor('--acc'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(t[0], t[1], r + 4, 0, 7); ctx.stroke(); }
-    ctx.fillStyle = (k === 0 || suspeito(x.p)) ? '#fff' : cor('--bg');
+    ctx.fillStyle = forte ? '#fff' : cor('--ink');
     ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(k + 1), t[0], t[1] + 1);
   }
@@ -886,8 +1039,8 @@ cv.addEventListener('pointermove', (e) => {
   if (gesto.pinca && dedos.size === 2) {
     const [a, b] = Array.from(dedos.values());
     V.s = Math.min(8, Math.max(0.02, gesto.s0 * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d0));
-    V.cx = gesto.meio[0] - ((a.x + b.x) / 2 - V.w / 2) / V.s;
-    V.cy = gesto.meio[1] - ((a.y + b.y) / 2 - V.h / 2) / V.s;
+    V.cx = gesto.meio[0] - ((a.x + b.x) / 2 - V.ox) / V.s;
+    V.cy = gesto.meio[1] - ((a.y + b.y) / 2 - V.oy) / V.s;
   } else if (!gesto.pinca) {
     const dx = e.offsetX - gesto.x0, dy = e.offsetY - gesto.y0;
     if (Math.hypot(dx, dy) > 8) { gesto.moveu = true; paraDeSeguir(); }
@@ -908,7 +1061,7 @@ cv.addEventListener('wheel', (e) => {
   e.preventDefault();
   const m = mundo(e.offsetX, e.offsetY);
   V.s = Math.min(8, Math.max(0.02, V.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
-  V.cx = m[0] - (e.offsetX - V.w / 2) / V.s; V.cy = m[1] - (e.offsetY - V.h / 2) / V.s;
+  V.cx = m[0] - (e.offsetX - V.ox) / V.s; V.cy = m[1] - (e.offsetY - V.oy) / V.s;
   desenha();
 }, { passive: false });
 
@@ -935,12 +1088,7 @@ function toque(px, py) {
     const t = tela.apply(null, proj(pos.lat, pos.lon)), d = Math.hypot(t[0] - px, t[1] - py);
     if (d < dm) { dm = d; melhor = id; }
   });
-  if (melhor) {
-    S.sel = melhor;
-    render();
-    const li = document.querySelector('li.pt[data-id="' + CSS.escape(melhor) + '"]');
-    if (li) li.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }
+  if (melhor) mostra(melhor);
 }
 
 /* ---------- abrir: retoma a planilha de hoje, se houver ---------- */
