@@ -43,7 +43,7 @@ svg{flex:none}
 #pilha{position:fixed;z-index:6;left:12px;right:84px;top:calc(66px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;pointer-events:none}#pilha>*{pointer-events:auto}
 #modo{display:none;background:var(--acc);color:#fff;border-radius:20px;padding:10px 12px;font-weight:600;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 #modo.on{display:flex}#modo span{flex:1;font-size:15px}#modo button{border-color:rgba(255,255,255,.8);background:transparent;color:#fff;min-height:36px;border-radius:18px}
-#folha{position:fixed;z-index:3;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60vh;max-height:min(60dvh,560px);display:flex;flex-direction:column;overflow:hidden;
+#folha{position:fixed;z-index:3;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60vh;max-height:min(var(--padrao,60dvh),60dvh,560px);display:flex;flex-direction:column;overflow:hidden;
  border-radius:36px;background:var(--vidroFolha);-webkit-backdrop-filter:blur(26px) saturate(230%);backdrop-filter:blur(26px) saturate(230%);
  box-shadow:0 12px 40px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35)}
 #folha.aberta{max-height:calc(100vh - 76px);max-height:calc(100dvh - 76px - env(safe-area-inset-top))}
@@ -127,6 +127,8 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
 #vazio .nota{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;margin:12px 6px 0;max-width:none}
 .intro{margin:8px 6px 0;text-align:center;font-size:15px;color:var(--soft)}
 .redondo.vazio{visibility:hidden}
+#puxa,#prox .cab{touch-action:none}#puxa{cursor:grab}
+#folha.arrasta{transition:none}
 body:not(.com-dia) #lado{display:none}
 #topo{cursor:pointer;-webkit-tap-highlight-color:transparent}#topo:focus-visible{outline:3px solid var(--eu);outline-offset:2px}
 #menu{position:fixed;z-index:8;width:248px;max-width:calc(100% - 24px);padding:6px;border-radius:20px;display:none;flex-direction:column;background:rgba(250,249,247,.96);box-shadow:0 12px 40px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.9)}
@@ -624,6 +626,7 @@ function render() {
   const conf = conferindo();
   $('app').classList.toggle('conferindo', conf);
   $('comecar').classList.toggle('oculto', !conf);
+  requestAnimationFrame(ajustaPadrao);
 
   const vis = visiveis(), dest = emDestaque();
   $('titLista').textContent = 'Todas as paradas (' + vis.length + ')';
@@ -769,18 +772,91 @@ function renderProx() {
     (parcial ? '<p class="nota">' + (n - km_ > 1 ? 'Os outros ' + (n - km_) + ' vão' : 'O outro vai') + ' para "Não deu"</p>' : '') + '</div>';
 }
 function abreFolha(sim) {
+  const tava = $('folha').classList.contains('aberta');
   $('folha').classList.toggle('aberta', sim);
   $('puxa').setAttribute('aria-expanded', sim ? 'true' : 'false');
   $('puxa').setAttribute('aria-label', sim ? 'Recolher a lista' : 'Abrir a lista inteira');
+  if (tava && !sim) $('rola').scrollTop = 0;
 }
+// altura padrao da folha: vai so ate o botao da acao (Entregue, Começar a rota, Fechar o dia)
+function ajustaPadrao() {
+  const f = $('folha'), r = $('rola');
+  // "Começar a rota" fica preso no fundo: mede pelo fim dos avisos e soma a altura dele
+  const conf = !$('comecar').classList.contains('oculto');
+  const alvo = !$('vazio').classList.contains('oculto') ? $('vazio') : conf ? $('avisos') : $('prox');
+  if (!alvo.getClientRects().length) return;
+  let h = alvo.getBoundingClientRect().bottom + r.scrollTop - f.getBoundingClientRect().top;
+  if (alvo === $('vazio')) h += 14;
+  else if (conf) h += $('comecar').offsetHeight + 2;
+  h = Math.ceil(h);
+  if (h > 80) f.style.setProperty('--padrao', h + 'px');
+}
+new ResizeObserver(ajustaPadrao).observe($('app'));
+new ResizeObserver(ajustaPadrao).observe($('vazio'));
+
+/* ---------- folha: arrastar com o dedo, como no iPhone ---------- */
+// alca ou titulo: arrasta sempre; conteudo: arrasta para baixo so com a lista no topo,
+// e para cima so quando a folha ainda nao esta aberta (abre em vez de rolar)
+const G = { ativo: false, decidido: false, arrasta: false, y0: 0, h0: 0, uy: 0, ut: 0, vel: 0, fim: 0 };
+const celular = () => !matchMedia('(min-width: 900px)').matches;
+function alturasFolha() {
+  const cont = $('puxa').offsetHeight + $('rola').scrollHeight;
+  const padrao = parseFloat(getComputedStyle($('folha')).getPropertyValue('--padrao')) || innerHeight * 0.6;
+  return { padrao: Math.min(padrao, innerHeight * 0.6, 560, cont), aberta: Math.min(innerHeight - 76, cont) };
+}
+$('folha').addEventListener('touchstart', (e) => {
+  G.ativo = celular() && e.touches.length === 1;
+  if (!G.ativo) return;
+  G.y0 = G.uy = e.touches[0].clientY; G.ut = e.timeStamp; G.vel = 0;
+  G.h0 = $('folha').getBoundingClientRect().height;
+  G.alca = !!e.target.closest('#puxa, #prox .cab');
+  G.estava = $('folha').classList.contains('aberta');
+  G.decidido = false; G.arrasta = false;
+}, { passive: true });
+$('folha').addEventListener('touchmove', (e) => {
+  if (!G.ativo) return;
+  const y = e.touches[0].clientY, dy = y - G.y0;
+  if (!G.decidido) {
+    if (!dy) return;
+    G.decidido = true;
+    const aberta = $('folha').classList.contains('aberta');
+    G.arrasta = G.alca || (dy > 0 && $('rola').scrollTop <= 0) || (dy < 0 && !aberta);
+    if (G.arrasta) { $('folha').classList.add('arrasta'); fechaMenu(); }
+  }
+  if (!G.arrasta) return;
+  e.preventDefault();
+  const al = alturasFolha();
+  let h = G.h0 - dy;
+  if (h < al.padrao) h = al.padrao - (al.padrao - h) * 0.3; // abaixo do padrao: elastico
+  $('folha').style.maxHeight = Math.max(80, Math.min(al.aberta, h)) + 'px';
+  const dt = e.timeStamp - G.ut;
+  if (dt > 0) G.vel = 0.6 * G.vel + 0.4 * ((y - G.uy) / dt);
+  G.uy = y; G.ut = e.timeStamp;
+}, { passive: false });
+function soltaFolha() {
+  if (!G.ativo) return;
+  G.ativo = false;
+  if (!G.arrasta) return;
+  const f = $('folha');
+  // vai para o lado do dedo: passou de 60 px ou foi puxada rapida; senao volta para onde estava
+  const dy = G.uy - G.y0;
+  let abrir = G.estava;
+  if (G.vel > 0.4 || dy > 60) abrir = false;
+  else if (G.vel < -0.4 || dy < -60) abrir = true;
+  f.classList.remove('arrasta');
+  f.style.maxHeight = '';
+  abreFolha(abrir);
+  if (Math.abs(G.uy - G.y0) > 8) G.fim = Date.now();
+}
+$('folha').addEventListener('touchend', soltaFolha);
+$('folha').addEventListener('touchcancel', soltaFolha);
 const suave = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 function rolaPara(el) { abreFolha(true); if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: suave() }), 30); }
 // parada escolhida na lista ou no mapa vai para o destaque, com a folha recolhida
 function mostra(id) { S.sel = id; abreFolha(false); $('rola').scrollTop = 0; render(); }
 $('puxa').addEventListener('click', () => {
-  const abrir = !$('folha').classList.contains('aberta');
-  abreFolha(abrir);
-  if (!abrir) $('rola').scrollTop = 0;
+  if (Date.now() - G.fim < 400) return;
+  abreFolha(!$('folha').classList.contains('aberta'));
 });
 /* ---------- menu "mais" ---------- */
 const MENU = { bt: null, itens: [] };
@@ -876,7 +952,8 @@ function area() {
     V.ox = esq + (V.w - esq - dir) / 2; V.oy = V.h / 2;
     V.aw = Math.max(80, V.w - esq - dir - 40); V.ah = Math.max(80, V.h - 120);
   } else {
-    const topo = 64, fundo = V.h - Math.min(V.h * 0.6, 560) - 8, dir = 72;
+    const padrao = parseFloat(getComputedStyle($('folha')).getPropertyValue('--padrao')) || V.h * 0.6;
+    const topo = 64, fundo = V.h - Math.min(padrao, V.h * 0.6, 560) - 8, dir = 72;
     V.ox = (V.w - dir) / 2; V.oy = (topo + fundo) / 2;
     V.aw = Math.max(80, V.w - dir - 40); V.ah = Math.max(80, fundo - topo - 30);
   }
@@ -1083,6 +1160,7 @@ const ro = new ResizeObserver(redimensiona);
 ro.observe(cv);
 
 function verTudo() {
+  area();
   let pts = ativos().map(posicao).filter(Boolean);
   if (!pts.length && S.pontos) pts = S.pontos.map(posicao).filter(Boolean);
   if (S.est && S.est.partida) pts.push(S.est.partida);
@@ -1096,7 +1174,7 @@ function centraEm(id) {
   const p = S.porId.get(id), pos = p && posicao(p);
   if (!pos) return;
   const q = proj(pos.lat, pos.lon);
-  paraDeSeguir();
+  paraDeSeguir(); area();
   V.cx = q[0]; V.cy = q[1]; V.s = Math.max(V.s, 1.2);
   desenha();
 }
@@ -1324,6 +1402,10 @@ if (N && guardada && guardada.data === hoje() && Array.isArray(guardada.linhas))
 
 if ('serviceWorker' in navigator && !dentroDoClaude() && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (navigator.serviceWorker.controller) {
+    const abriu = Date.now();
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (Date.now() - abriu < 20000) location.reload(); });
+  }
 }
 }
 </script>

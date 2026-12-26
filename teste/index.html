@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rota (teste do vidro)</title>
+<title>Rota de entregas</title>
 <meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
 <meta name="theme-color" content="#F2EFE9">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-src https://maps.google.com https://www.google.com; form-action 'none'; base-uri 'none'">
@@ -25,7 +25,7 @@ button,label.bt,a.bt{font-family:inherit;font-size:16px;font-weight:600;line-hei
  background:var(--botao);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,label.bt:focus-within,summary:focus-visible{outline:3px solid var(--eu);outline-offset:2px}
 svg{flex:none}
-.pri{background:var(--acc);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(0,64,221,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.pri,.bt.pri{background:var(--acc);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(0,64,221,.3),inset 0 1px 0 rgba(255,255,255,.35)}
 .vidro{background:var(--vidro);-webkit-backdrop-filter:blur(14px) saturate(220%);backdrop-filter:blur(14px) saturate(220%);box-shadow:0 6px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9)}
 #mapa{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #topo{position:fixed;z-index:4;top:calc(12px + env(safe-area-inset-top));left:12px;max-width:calc(100% - 96px);height:44px;padding:0 16px 0 10px;border-radius:22px;display:flex;align-items:center;gap:9px}
@@ -43,7 +43,7 @@ svg{flex:none}
 #pilha{position:fixed;z-index:6;left:12px;right:84px;top:calc(66px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;pointer-events:none}#pilha>*{pointer-events:auto}
 #modo{display:none;background:var(--acc);color:#fff;border-radius:20px;padding:10px 12px;font-weight:600;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 #modo.on{display:flex}#modo span{flex:1;font-size:15px}#modo button{border-color:rgba(255,255,255,.8);background:transparent;color:#fff;min-height:36px;border-radius:18px}
-#folha{position:fixed;z-index:3;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60vh;max-height:min(60dvh,560px);display:flex;flex-direction:column;overflow:hidden;
+#folha{position:fixed;z-index:3;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60vh;max-height:min(var(--padrao,60dvh),60dvh,560px);display:flex;flex-direction:column;overflow:hidden;
  border-radius:36px;background:var(--vidroFolha);-webkit-backdrop-filter:blur(26px) saturate(230%);backdrop-filter:blur(26px) saturate(230%);
  box-shadow:0 12px 40px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35)}
 #folha.aberta{max-height:calc(100vh - 76px);max-height:calc(100dvh - 76px - env(safe-area-inset-top))}
@@ -76,7 +76,7 @@ button.tag{min-height:30px;box-shadow:none}
 .resumo b{display:block;font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .resumo small{display:block;font-size:14px;color:var(--soft)}
 .resumo .maps{height:52px;min-height:0;padding:0 14px;border-radius:18px;background:var(--tinta);color:var(--acc);flex-direction:column;gap:2px;font-size:14px;flex:none}
-.acoes{display:flex;gap:10px;position:sticky;bottom:0;z-index:1;margin:2px -14px 0;padding:10px 14px 0;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
+.acoes{display:flex;gap:10px;position:sticky;bottom:-14px;z-index:1;margin:2px -14px 0;padding:10px 14px 14px;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
 .acoes button{height:52px;border-radius:26px;font-size:17px}
 .acoes .nao{flex:1}.acoes .pri{flex:2}
 .fim{margin:12px 4px 4px;text-align:center;color:var(--soft);font-size:15px}
@@ -119,6 +119,43 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
 #vazio p{margin:0 auto 16px;color:var(--soft);font-size:15px;max-width:30em}
 #vazio label.bt{height:52px;padding:0 24px;border-radius:26px;font-size:17px}
 #vazio .teste{font-size:13px;margin:14px auto 0}
+#vazio .bt.pri{display:flex;width:100%;height:56px;border-radius:28px;font-size:17px;margin:0}
+#vazio .arq{display:block;margin:6px 0 0;font-size:13px}
+#vazio .sec{text-align:left;margin:18px 6px 8px}
+.passos{text-align:left}.passos li{font-size:15px}
+.passos .num{width:28px;height:28px;border-radius:14px;flex:none;display:grid;place-items:center;background:var(--tinta);color:var(--acc);font-size:14px;font-weight:700}
+#vazio .nota{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;margin:12px 6px 0;max-width:none}
+.intro{margin:8px 6px 0;text-align:center;font-size:15px;color:var(--soft)}
+.redondo.vazio{visibility:hidden}
+#puxa,#prox .cab{touch-action:none}#puxa{cursor:grab}
+#folha.arrasta{transition:none}
+body:not(.com-dia) #lado{display:none}
+#topo{cursor:pointer;-webkit-tap-highlight-color:transparent}#topo:focus-visible{outline:3px solid var(--eu);outline-offset:2px}
+#menu{position:fixed;z-index:8;width:248px;max-width:calc(100% - 24px);padding:6px;border-radius:20px;display:none;flex-direction:column;background:rgba(250,249,247,.96);box-shadow:0 12px 40px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.9)}
+#menu.on{display:flex}
+#menu button{justify-content:flex-start;width:100%;min-height:46px;padding:0 14px;border:0;border-radius:14px;background:transparent;box-shadow:none;font-weight:500;text-align:left}
+#menu button:hover{background:var(--tinta)}#menu button.zerar{color:var(--bad)}
+#menu hr{border:0;height:1px;margin:4px 10px;background:rgba(60,60,67,.18)}
+#app.conferindo #titAvisos,#app.conferindo #titLista,#app.conferindo #lista,#app.conferindo #secNao,#app.conferindo #secOk,#app.conferindo #barra,#app.conferindo #partida{display:none}
+#comecar{position:sticky;bottom:-14px;z-index:1;margin:2px -14px 0;padding:10px 14px 14px;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
+#comecar button{width:100%;height:52px;border-radius:26px;font-size:17px}
+#comecar p,.acoes .nota{margin:6px 0 0;text-align:center;font-size:13px;color:var(--soft)}
+.acoes{flex-wrap:wrap}.acoes .nota{flex-basis:100%;margin:0}
+.grupo>li.dica{font-size:13px;color:var(--soft);padding:8px 0}
+.cod>button{width:100%;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;justify-content:flex-start;gap:12px;font-weight:500;box-shadow:none}
+.cod>button span:last-child{font-size:17px;font-variant-numeric:tabular-nums}
+.ck{width:26px;height:26px;border-radius:13px;flex:none;display:grid;place-items:center;box-shadow:inset 0 0 0 2px rgba(60,60,67,.3);color:transparent}
+[aria-pressed=true] .ck{background:var(--acc);box-shadow:none;color:#fff}
+.cods div button{min-height:40px;padding:0 4px;border-radius:10px;border:0;background:rgba(255,255,255,.55);font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;gap:4px;box-shadow:none}
+.cods div button[aria-pressed=true]{background:var(--acc);color:#fff}
+.cods div button svg{display:none}.cods div button[aria-pressed=true] svg{display:block}
+.blocos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.blocos div{border-radius:20px;background:var(--cartao);border:1px solid var(--aro);padding:10px 14px}
+.blocos small{display:block;font-size:13px;color:var(--soft)}
+.blocos b{display:block;font-size:22px;font-weight:700;letter-spacing:-.3px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.volta b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.volta small{display:block;font-size:13px;color:var(--soft)}
+.grupo>li.volta{align-items:flex-start}
 .oculto{display:none!important}
 @media(min-width:900px){#folha{left:16px;right:auto;width:400px;top:calc(68px + env(safe-area-inset-top));bottom:16px;max-height:none}#folha.aberta{max-height:none}#puxa{display:none}#rola{padding-top:14px}}
 @media(max-height:720px){#flut button span,#lado>label.bt span{display:none}#flut button{height:44px}#lado>label.bt{height:44px;width:44px}}
@@ -130,7 +167,7 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
 <body>
 <canvas id="mapa" aria-label="Mapa da rota"></canvas>
 <input type="file" id="arquivo" accept=".xlsx,.xls,.csv">
-<div id="topo" class="vidro"><span id="anel" class="anel oculto" aria-hidden="true"></span><span class="st" id="status">Abra a planilha do dia</span></div>
+<div id="topo" class="vidro" role="button" tabindex="0"><span id="anel" class="anel oculto" aria-hidden="true"></span><span class="st" id="status">Abra a planilha do dia</span></div>
 <div id="lado">
  <div id="flut" class="vidro">
   <button id="btSeguir" title="Seguir minha posição ao vivo" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 3.5L3 10.6l7.2 2.2 2.2 7.2z" fill="currentColor" stroke="none"/></svg><span>Seguir</span></button>
@@ -144,16 +181,24 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
  <button id="puxa" aria-expanded="false" aria-label="Abrir a lista inteira"><span></span></button>
  <div id="rola">
   <section id="vazio">
-   <h2>Sua rota, refeita a cada entrega</h2>
-   <p>Abra a planilha que o SPX manda. A página confere os pinos, monta a ordem pelas ruas de verdade e recalcula quando você marca "Entregue". A planilha não sai do seu celular.</p>
-   <label class="bt pri" for="arquivo">Abrir planilha do dia</label>
-   <p id="carregandoMapa" style="margin-top:16px">Carregando mapa de ruas…</p>
-   <p class="teste">Este é o teste do visual novo. O progresso do dia é o mesmo do app de sempre.</p>
+   <h2>Abra a planilha do dia</h2>
+   <p>A lista que a SPX libera de manhã. A rota sai pronta e se refaz sozinha a cada entrega.</p>
+   <label class="bt pri" for="arquivo"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Escolher planilha</label>
+   <small class="arq">Arquivo .xlsx baixado da SPX</small>
+   <h3 class="sec">Do galpão à primeira entrega</h3>
+   <ol class="grupo passos">
+    <li><span class="num">1</span><span>Baixe a planilha da rota no app da SPX.</span></li>
+    <li><span class="num">2</span><span>Escolha o arquivo aqui. Não precisa abrir de novo a cada entrega.</span></li>
+    <li><span class="num">3</span><span>Confira os pinos marcados com aviso antes de sair.</span></li>
+   </ol>
+   <p class="nota"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Funciona sem internet. O endereço dos clientes fica só no seu celular.</p>
+   <p id="carregandoMapa" style="margin-top:12px">Carregando mapa de ruas…</p>
   </section>
   <div id="app" class="oculto">
    <div id="prox"></div>
    <h3 id="titAvisos" class="sec oculto">Pinos para conferir</h3>
    <section id="avisos"></section>
+   <div id="comecar" class="oculto"><button class="pri" id="btComecar">Começar a rota</button><p>O que não for conferido vai pelo endereço escrito</p></div>
    <h3 id="titLista" class="sec">Todas as paradas</h3>
    <ol id="lista"></ol>
    <details id="secNao"><summary id="sumNao">Não deu (0)</summary><ul id="listaNao"></ul></details>
@@ -169,10 +214,11 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
     <textarea id="txtCor" aria-label="Correções em texto"></textarea>
    </details>
    <div class="linha"><label class="bt" for="arquivo">Abrir outra planilha</label><button id="btZerar" class="zerar">Zerar esta lista</button></div>
-   <footer>Teste do visual novo. Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas.</footer>
+   <footer>Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas.</footer>
   </div>
  </div>
 </section>
+<div id="menu" class="vidro" role="menu" aria-label="Mais opções"></div>
 <div id="pilha">
  <div id="modo"><span id="modoTxt"></span><button id="modoSair">Cancelar</button></div>
  <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
@@ -311,13 +357,16 @@ async function abre(linhas, nome, gravar) {
   if (gravar) grava('rota:planilha', { data: hoje(), nome, linhas });
   const pontos = N.agrupa(pacotes);
   const dia = 'rota:' + hoje() + ':' + (pacotes[0].at || nome);
-  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: false, maiorDezena: 0 };
+  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: false, maiorDezena: 0, conferido: false, horas: {} };
   // mesma rota do dia ja aberta: o que esta na memoria vale mais (o celular pode nao guardar)
   const anterior = S.dia === dia && S.est ? S.est : ler(dia, {});
   S.calcId++;
   S.ordem = []; S.trechos = []; S.trechoDe = new Map(); S.caminhoAte = new Map(); S.pegos = new Set(); S.partidaUsada = null; S.sel = null; S.metros = 0;
   S.dia = dia;
   S.est = Object.assign(padrao, anterior);
+  // rota que já tinha começado antes desta versão não volta para a conferência
+  if (!('conferido' in anterior)) S.est.conferido = S.est.entregues.length + S.est.naoDeu.length > 0;
+  S.marc = null;
   S.pontos = pontos;
   S.porId = new Map(pontos.map((p) => [p.id, p]));
   // estado antigo sem codigos de pacote: deriva dos enderecos entregues
@@ -326,6 +375,7 @@ async function abre(linhas, nome, gravar) {
   $('vazio').classList.add('oculto');
   $('app').classList.remove('oculto');
   $('barra').classList.remove('oculto');
+  document.body.classList.add('com-dia');
   status('Conferindo pinos…');
   try {
     aposentaAntigas();
@@ -449,6 +499,7 @@ function marca(id, lista) {
     if (p.dezena != null && p.dezena <= menorDezenaRestante()) S.est.maiorDezena = Math.max(S.est.maiorDezena, p.dezena);
     if (!S.est.entregues.includes(id)) S.est.entregues.push(id);
     p.pacotes.forEach((x) => { if (!S.est.tns.includes(x.tn)) S.est.tns.push(x.tn); });
+    S.est.horas[id] = Date.now();
   } else {
     S.est.naoDeu.push(id);
   }
@@ -456,6 +507,25 @@ function marca(id, lista) {
   if (pos) S.est.partida = { lat: pos.lat, lon: pos.lon, origem: 'entrega', id };
   salva();
   toast((lista === 'entregues' ? 'Entregue: ' : 'Não deu: ') + p.enderecoTexto, true);
+  render();
+  recalcula();
+}
+/* parte dos pacotes saiu do baú: esses ficam entregues, o endereço vai para "Não deu" com o resto */
+function entregaParcial(id, tns) {
+  const p = S.porId.get(id);
+  if (!p || !ativo(p)) return;
+  const feitos = new Set(S.est.tns), pend = p.pacotes.map((x) => x.tn).filter((t) => !feitos.has(t));
+  const sel = tns.filter((t) => pend.includes(t));
+  if (!sel.length || sel.length === pend.length) { marca(id, 'entregues'); return; }
+  S.desfazer = JSON.stringify(S.est);
+  if (!S.est.entregues.includes(id)) S.est.entregues.push(id);
+  sel.forEach((t) => S.est.tns.push(t));
+  S.est.naoDeu.push(id);
+  S.est.horas[id] = Date.now();
+  const pos = posicao(p);
+  if (pos) S.est.partida = { lat: pos.lat, lon: pos.lon, origem: 'entrega', id };
+  salva();
+  toast('Entregue ' + sel.length + ' de ' + pend.length + ': ' + p.enderecoTexto + '. O resto foi para "Não deu".', true);
   render();
   recalcula();
 }
@@ -553,6 +623,10 @@ function render() {
 
   renderAvisos(at);
   $('titAvisos').classList.toggle('oculto', !at.some(suspeito));
+  const conf = conferindo();
+  $('app').classList.toggle('conferindo', conf);
+  $('comecar').classList.toggle('oculto', !conf);
+  requestAnimationFrame(ajustaPadrao);
 
   const vis = visiveis(), dest = emDestaque();
   $('titLista').textContent = 'Todas as paradas (' + vis.length + ')';
@@ -588,13 +662,62 @@ function render() {
 
 /* ---------- folha de vidro: parada em destaque ---------- */
 const IC = {
-  pino: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" stroke-width="2.4"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
-  caixa: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
-  lista: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
-  mais: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
-  maps: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
-  ok: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="19" height="19" stroke-width="2.8"><path d="M4 12.5l5 5L20 6.5"/></svg>'
+  pino: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  caixa: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
+  lista: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
+  mais: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
+  maps: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
+  ok: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  marca: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+  enviar: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>'
 };
+function conferindo() { return !!S.est && !S.est.conferido && ativos().some(suspeito); }
+const hora = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+function duracao(ms) { const m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + ' h ' + (m % 60) + ' min' : m + ' min'; }
+function textoDia() { const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+/* fim do dia: o que foi entregue e o que volta para o galpão */
+function resumoDia() {
+  const feitos = new Set(S.est.tns), volta = [];
+  let tot = 0, ok = 0;
+  S.pontos.forEach((p) => p.pacotes.forEach((x) => { tot++; if (feitos.has(x.tn)) ok++; else volta.push({ tn: x.tn, p, parada: x.parada }); }));
+  const hs = Object.values(S.est.horas || {});
+  return { tot, ok, volta, ult: hs.length ? Math.max.apply(null, hs) : null, pri: hs.length ? Math.min.apply(null, hs) : null };
+}
+function renderFim(box) {
+  const r = resumoDia();
+  const blocos = [['Entregues', r.ok + ' de ' + r.tot], ['Não deu', String(r.volta.length)]];
+  if (r.pri && r.ult && r.ult - r.pri > 60000) blocos.push(['Na rua', duracao(r.ult - r.pri)], ['Endereços', String(S.pontos.length)]);
+  box.innerHTML = '<div class="cab"><span class="redondo vazio" aria-hidden="true"></span>' +
+    '<div class="tit"><b>' + (r.volta.length ? 'Rota terminada' : 'Tudo entregue') + '</b><span class="pilula">' + esc(textoDia()) + '</span></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">' + IC.mais + '</button></div>' +
+    (r.ult ? '<p class="intro">Última entrega às ' + hora(r.ult) + '.</p>' : '') +
+    '<div class="blocos">' + blocos.map((b) => '<div><small>' + b[0] + '</small><b>' + esc(b[1]) + '</b></div>').join('') + '</div>' +
+    (r.volta.length ? '<h3 class="sec">Voltam para o galpão</h3><ul class="grupo" style="margin-top:0">' + r.volta.map((v) =>
+      '<li class="volta"><span class="ic">' + IC.caixa + '</span><span><b>' + esc(v.tn) + '</b><small>' + esc(v.p.enderecoTexto) + '</small>' +
+      (v.parada ? '<small>Parada ' + v.parada + '</small>' : '') + '</span></li>').join('') + '</ul>' +
+      '<p class="intro" style="font-size:13px">Para tentar de novo, abra "Não deu" na lista abaixo.</p>' : '') +
+    '<div class="acoes"><button class="nao" data-a="compartilhar">' + IC.enviar + 'Compartilhar</button><button class="pri" data-a="fechar">Fechar o dia</button>' +
+    '<p class="nota">Fechar o dia apaga a lista de hoje do celular</p></div>';
+}
+function textoResumo() {
+  const r = resumoDia();
+  return 'Rota de ' + textoDia().toLowerCase() + ': ' + r.ok + ' de ' + r.tot + ' pacotes entregues' +
+    (r.ult ? ', última entrega às ' + hora(r.ult) : '') + '.' + (r.volta.length ? ' Voltam para o galpão: ' + r.volta.map((v) => v.tn).join(', ') + '.' : '');
+}
+async function compartilha() {
+  const t = textoResumo();
+  try { if (navigator.share) { await navigator.share({ text: t }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(t); toast('Resumo copiado. Cole onde quiser mandar.'); } catch (e) { toast(t); }
+}
+function renderConferir(box) {
+  const at = ativos(), sus = at.filter(suspeito).length, bons = at.length - sus;
+  box.dataset.id = '';
+  box.innerHTML = '<div class="cab"><span class="redondo vazio" aria-hidden="true"></span>' +
+    '<div class="tit"><b>Confira ' + (sus > 1 ? sus + ' pinos' : '1 pino') + '</b><span class="pilula">' + at.length + ' endereços hoje</span></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">' + IC.mais + '</button></div>' +
+    '<p class="intro">' + (bons ? (bons > 1 ? 'Os outros ' + bons + ' já estão no lugar. ' : 'O outro já está no lugar. ') : '') +
+    'Toque num aviso para ver no mapa onde o pino caiu e onde fica o número.</p>';
+}
 function progresso() {
   let tot = 0, ok = 0;
   const feitos = new Set(S.est.tns);
@@ -610,14 +733,12 @@ function emDestaque() {
 function renderProx() {
   const box = $('prox'), vis = visiveis(), id = emDestaque();
   box.dataset.id = id || '';
-  if (!id) {
-    const nao = S.est.naoDeu.length;
-    box.innerHTML = '<div class="cab"><span class="redondo" aria-hidden="true"></span><div class="tit"><b>Nada para entregar agora</b></div>' +
-      '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
-      '<p class="fim">' + (nao ? nao + (nao > 1 ? ' endereços ficaram' : ' endereço ficou') + ' em "Não deu". Dá para tentar de novo pela lista.' : 'Tudo entregue. Bom descanso.') + '</p>';
-    return;
-  }
-  const p = S.porId.get(id), k = vis.indexOf(id), prim = k === 0, n = p.pacotes.length;
+  if (conferindo()) { renderConferir(box); return; }
+  if (!id) { renderFim(box); return; }
+  const p = S.porId.get(id), k = vis.indexOf(id), prim = k === 0;
+  const feitos = new Set(S.est.tns), tns = p.pacotes.map((x) => x.tn).filter((t) => !feitos.has(t)), n = tns.length;
+  if (!S.marc || S.marc.id !== id) S.marc = { id, tns: new Set() };
+  const km_ = S.marc.tns.size, parcial = km_ > 0 && km_ < n;
   const pilula = p.paradas.length ? (p.paradas.length > 1 ? 'Paradas ' + p.paradas.join(', ') : 'Parada ' + p.paradas[0]) : 'Sem número de parada';
   const sub = [p.bairro, complementos(p)].filter(Boolean).join(' · ');
   const tags = [];
@@ -625,10 +746,12 @@ function renderProx() {
   if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'ponto pelo número' : 'pino corrigido') + '</span>');
   if (suspeito(p)) tags.push('<button class="tag bad" data-a="aviso">Pino suspeito: ver aviso</button>');
   if (!posicao(p)) tags.push('<span class="tag bad">sem pino: o Maps vai pelo endereço</span>');
-  const tns = p.pacotes.map((x) => x.tn);
-  const cods = tns.length <= 3
-    ? tns.map((t) => '<li class="cod"><span class="ic">' + IC.caixa + '</span><span>' + esc(t) + '</span></li>').join('')
-    : '<li class="cods"><p>' + n + ' pacotes neste endereço</p><div>' + tns.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div></li>';
+  const marcado = (t) => S.marc.tns.has(t);
+  const cods = n === 1
+    ? '<li class="cod"><span class="ic">' + IC.caixa + '</span><span>' + esc(tns[0]) + '</span></li>'
+    : '<li class="dica">Toque no código ao tirar o pacote do baú. Sem marcar nenhum, o Entregue vale para todos.</li>' + (n <= 3
+      ? tns.map((t) => '<li class="cod"><button data-a="marcar" data-tn="' + esc(t) + '" aria-pressed="' + marcado(t) + '"><span class="ck">' + IC.marca + '</span><span>' + esc(t) + '</span></button></li>').join('')
+      : '<li class="cods"><p>' + n + ' pacotes neste endereço</p><div>' + tns.map((t) => '<button data-a="marcar" data-tn="' + esc(t) + '" aria-pressed="' + marcado(t) + '">' + IC.marca + esc(t) + '</button>').join('') + '</div></li>');
   const tr = S.trechoDe && S.trechoDe.get(id);
   const grande = prim ? (tr == null ? 'Sem distância' : tr < 30 ? 'Aqui perto' : tr < 1000 ? Math.round(tr) + ' m' : km(tr)) : (k + 1) + 'ª da rota';
   const resto = vis.length - 1;
@@ -637,37 +760,189 @@ function renderProx() {
   box.innerHTML = '<div class="cab">' +
     '<button class="redondo" data-a="lista" aria-label="Ver todas as paradas">' + IC.lista + '</button>' +
     '<div class="tit"><b>' + (prim ? 'Próxima parada' : 'Parada escolhida') + '</b><span class="pilula">' + esc(pilula) + '</span></div>' +
-    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">' + IC.mais + '</button></div>' +
     (prim ? '' : '<button class="voltar" data-a="voltar">Voltar para a próxima parada</button>') +
     '<ul class="grupo">' +
     '<li class="end"><span class="ic ' + (suspeito(p) ? 'verm' : 'azul') + '">' + IC.pino + '</span><span><b>' + esc(p.enderecoTexto) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></li>' +
     (tags.length ? '<li class="tags">' + tags.join('') + '</li>' : '') + cods + '</ul>' +
     '<div class="resumo"><div><b>' + esc(grande) + '</b><small>' + esc(pequeno) + '</small></div>' +
     '<a class="bt maps" target="_blank" rel="noopener" href="' + esc(N.linksMaps([destino(p)])[0]) + '">' + IC.maps + 'Abrir no Maps</a></div>' +
-    '<div class="acoes"><button class="nao" data-a="nao">Não deu</button><button class="pri" data-a="ok">' + IC.ok + (n > 1 ? 'Entregue os ' + n : 'Entregue') + '</button></div>';
+    '<div class="acoes"><button class="nao" data-a="nao">Não deu</button><button class="pri" data-a="ok">' + IC.ok +
+    (parcial ? 'Entregue ' + km_ + ' de ' + n : n > 1 ? 'Entregue os ' + n : 'Entregue') + '</button>' +
+    (parcial ? '<p class="nota">' + (n - km_ > 1 ? 'Os outros ' + (n - km_) + ' vão' : 'O outro vai') + ' para "Não deu"</p>' : '') + '</div>';
 }
 function abreFolha(sim) {
+  const tava = $('folha').classList.contains('aberta');
   $('folha').classList.toggle('aberta', sim);
   $('puxa').setAttribute('aria-expanded', sim ? 'true' : 'false');
   $('puxa').setAttribute('aria-label', sim ? 'Recolher a lista' : 'Abrir a lista inteira');
+  if (tava && !sim) $('rola').scrollTop = 0;
 }
+// altura padrao da folha: vai so ate o botao da acao (Entregue, Começar a rota, Fechar o dia)
+function ajustaPadrao() {
+  const f = $('folha'), r = $('rola');
+  // "Começar a rota" fica preso no fundo: mede pelo fim dos avisos e soma a altura dele
+  const conf = !$('comecar').classList.contains('oculto');
+  const alvo = !$('vazio').classList.contains('oculto') ? $('vazio') : conf ? $('avisos') : $('prox');
+  if (!alvo.getClientRects().length) return;
+  let h = alvo.getBoundingClientRect().bottom + r.scrollTop - f.getBoundingClientRect().top;
+  if (alvo === $('vazio')) h += 14;
+  else if (conf) h += $('comecar').offsetHeight + 2;
+  h = Math.ceil(h);
+  if (h > 80) f.style.setProperty('--padrao', h + 'px');
+}
+new ResizeObserver(ajustaPadrao).observe($('app'));
+new ResizeObserver(ajustaPadrao).observe($('vazio'));
+
+/* ---------- folha: arrastar com o dedo, como no iPhone ---------- */
+// alca ou titulo: arrasta sempre; conteudo: arrasta para baixo so com a lista no topo,
+// e para cima so quando a folha ainda nao esta aberta (abre em vez de rolar)
+const G = { ativo: false, decidido: false, arrasta: false, y0: 0, h0: 0, uy: 0, ut: 0, vel: 0, fim: 0 };
+const celular = () => !matchMedia('(min-width: 900px)').matches;
+function alturasFolha() {
+  const cont = $('puxa').offsetHeight + $('rola').scrollHeight;
+  const padrao = parseFloat(getComputedStyle($('folha')).getPropertyValue('--padrao')) || innerHeight * 0.6;
+  return { padrao: Math.min(padrao, innerHeight * 0.6, 560, cont), aberta: Math.min(innerHeight - 76, cont) };
+}
+$('folha').addEventListener('touchstart', (e) => {
+  G.ativo = celular() && e.touches.length === 1;
+  if (!G.ativo) return;
+  G.y0 = G.uy = e.touches[0].clientY; G.ut = e.timeStamp; G.vel = 0;
+  G.h0 = $('folha').getBoundingClientRect().height;
+  G.alca = !!e.target.closest('#puxa, #prox .cab');
+  G.estava = $('folha').classList.contains('aberta');
+  G.decidido = false; G.arrasta = false;
+}, { passive: true });
+$('folha').addEventListener('touchmove', (e) => {
+  if (!G.ativo) return;
+  const y = e.touches[0].clientY, dy = y - G.y0;
+  if (!G.decidido) {
+    if (!dy) return;
+    G.decidido = true;
+    const aberta = $('folha').classList.contains('aberta');
+    G.arrasta = G.alca || (dy > 0 && $('rola').scrollTop <= 0) || (dy < 0 && !aberta);
+    if (G.arrasta) { $('folha').classList.add('arrasta'); fechaMenu(); }
+  }
+  if (!G.arrasta) return;
+  e.preventDefault();
+  const al = alturasFolha();
+  let h = G.h0 - dy;
+  if (h < al.padrao) h = al.padrao - (al.padrao - h) * 0.3; // abaixo do padrao: elastico
+  $('folha').style.maxHeight = Math.max(80, Math.min(al.aberta, h)) + 'px';
+  const dt = e.timeStamp - G.ut;
+  if (dt > 0) G.vel = 0.6 * G.vel + 0.4 * ((y - G.uy) / dt);
+  G.uy = y; G.ut = e.timeStamp;
+}, { passive: false });
+function soltaFolha() {
+  if (!G.ativo) return;
+  G.ativo = false;
+  if (!G.arrasta) return;
+  const f = $('folha');
+  // vai para o lado do dedo: passou de 60 px ou foi puxada rapida; senao volta para onde estava
+  const dy = G.uy - G.y0;
+  let abrir = G.estava;
+  if (G.vel > 0.4 || dy > 60) abrir = false;
+  else if (G.vel < -0.4 || dy < -60) abrir = true;
+  f.classList.remove('arrasta');
+  f.style.maxHeight = '';
+  abreFolha(abrir);
+  if (Math.abs(G.uy - G.y0) > 8) G.fim = Date.now();
+}
+$('folha').addEventListener('touchend', soltaFolha);
+$('folha').addEventListener('touchcancel', soltaFolha);
 const suave = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 function rolaPara(el) { abreFolha(true); if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: suave() }), 30); }
 // parada escolhida na lista ou no mapa vai para o destaque, com a folha recolhida
 function mostra(id) { S.sel = id; abreFolha(false); $('rola').scrollTop = 0; render(); }
 $('puxa').addEventListener('click', () => {
-  const abrir = !$('folha').classList.contains('aberta');
-  abreFolha(abrir);
-  if (!abrir) $('rola').scrollTop = 0;
+  if (Date.now() - G.fim < 400) return;
+  abreFolha(!$('folha').classList.contains('aberta'));
 });
+/* ---------- menu "mais" ---------- */
+const MENU = { bt: null, itens: [] };
+const aparece = (el) => !!el && el.getClientRects().length > 0;
+function itensMenu() {
+  const it = [], id = emDestaque(), vis = visiveis();
+  const feitos = S.est.entregues.length + S.est.naoDeu.length;
+  if (conferindo()) {
+    it.push(['Ver tudo no mapa', () => { abreFolha(false); paraDeSeguir(); verTudo(); desenha(); }]);
+    it.push(['Começar sem conferir', () => $('btComecar').click()]);
+  } else if (id) {
+    it.push(['Ver esta parada no mapa', () => { abreFolha(false); centraEm(id); }]);
+    if (vis.length > 1) it.push(['Ver todas as paradas', () => rolaPara($('titLista'))]);
+    if (aparece($('btMaps'))) it.push(['Abrir próximos 10 no Maps', () => $('btMaps').click()]);
+    it.push([S.est.sacos ? 'Desligar Sacos' : 'Ligar Sacos', () => $('sacos').click()]);
+    if (feitos) it.push(['Compartilhar o dia', compartilha]);
+  } else {
+    it.push(['Ver o dia no mapa', () => { abreFolha(false); paraDeSeguir(); verTudo(); desenha(); }]);
+    if (S.est.entregues.length) it.push(['Ver entregues', () => { $('secOk').open = true; rolaPara($('secOk')); }]);
+  }
+  it.push(null);
+  it.push(['Abrir outra planilha', () => $('arquivo').click()]);
+  if (id || conferindo()) it.push(['Zerar esta lista', () => $('btZerar').click(), 'zerar']);
+  return it;
+}
+function abreMenu(bt) {
+  const m = $('menu');
+  MENU.itens = itensMenu();
+  m.innerHTML = MENU.itens.map((x, k) => (x ? '<button role="menuitem" data-k="' + k + '"' + (x[2] ? ' class="' + x[2] + '"' : '') + '>' + esc(x[0]) + '</button>' : '<hr>')).join('');
+  m.classList.add('on');
+  const r = bt.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
+  let top = r.bottom + 8;
+  if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  m.style.top = top + 'px';
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  bt.setAttribute('aria-expanded', 'true');
+  MENU.bt = bt;
+  m.querySelector('button').focus({ preventScroll: true });
+}
+function fechaMenu() {
+  if (!MENU.bt) return;
+  $('menu').classList.remove('on');
+  MENU.bt.setAttribute('aria-expanded', 'false');
+  MENU.bt = null;
+}
+$('menu').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const f = MENU.itens[+b.dataset.k][1];
+  fechaMenu();
+  f();
+});
+document.addEventListener('click', (e) => { if (MENU.bt && !e.target.closest('#menu') && e.target.closest('button') !== MENU.bt) fechaMenu(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && MENU.bt) { const b = MENU.bt; fechaMenu(); b.focus(); } });
+$('rola').addEventListener('scroll', fechaMenu, { passive: true });
+window.addEventListener('resize', fechaMenu);
+
+/* ---------- topo: sem planilha abre o arquivo; com planilha abre a lista ---------- */
+function tocaTopo() {
+  if (!S.dia) { $('arquivo').click(); return; }
+  if (conferindo()) rolaPara($('avisos'));
+  else if (visiveis().length) rolaPara($('titLista'));
+  else { abreFolha(true); $('rola').scrollTop = 0; }
+}
+$('topo').addEventListener('click', tocaTopo);
+$('topo').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tocaTopo(); } });
+
 $('prox').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const id = $('prox').dataset.id, a = b.dataset.a;
-  if (a === 'ok' || a === 'nao') { S.sel = null; marca(id, a === 'ok' ? 'entregues' : 'naoDeu'); $('rola').scrollTop = 0; }
+  if (a === 'marcar') {
+    const t = b.dataset.tn;
+    if (S.marc.tns.has(t)) S.marc.tns.delete(t); else S.marc.tns.add(t);
+    renderProx();
+  } else if (a === 'ok') {
+    const sel = S.marc && S.marc.id === id ? Array.from(S.marc.tns) : [];
+    S.sel = null; S.marc = null;
+    if (sel.length) entregaParcial(id, sel); else marca(id, 'entregues');
+    $('rola').scrollTop = 0;
+  } else if (a === 'nao') { S.sel = null; S.marc = null; marca(id, 'naoDeu'); $('rola').scrollTop = 0; }
+  else if (a === 'compartilhar') compartilha();
+  else if (a === 'fechar') $('btZerar').click();
   else if (a === 'voltar') { S.sel = null; render(); }
   else if (a === 'lista') rolaPara($('titLista'));
-  else if (a === 'mais') rolaPara($('barra'));
+  else if (a === 'mais') (MENU.bt === b ? fechaMenu() : abreMenu(b));
   else if (a === 'aviso') rolaPara(document.querySelector('#avisos .aviso[data-id="' + CSS.escape(id) + '"]'));
 });
 // area do mapa que a folha nao cobre: e ali que a rota e o carro ficam centrados
@@ -677,7 +952,8 @@ function area() {
     V.ox = esq + (V.w - esq - dir) / 2; V.oy = V.h / 2;
     V.aw = Math.max(80, V.w - esq - dir - 40); V.ah = Math.max(80, V.h - 120);
   } else {
-    const topo = 64, fundo = V.h - Math.min(V.h * 0.6, 560) - 8, dir = 72;
+    const padrao = parseFloat(getComputedStyle($('folha')).getPropertyValue('--padrao')) || V.h * 0.6;
+    const topo = 64, fundo = V.h - Math.min(padrao, V.h * 0.6, 560) - 8, dir = 72;
     V.ox = (V.w - dir) / 2; V.oy = (topo + fundo) / 2;
     V.aw = Math.max(80, V.w - dir - 40); V.ah = Math.max(80, fundo - topo - 30);
   }
@@ -690,9 +966,16 @@ $('lista').addEventListener('click', (e) => {
   centraEm(li.dataset.id);
   mostra(li.dataset.id);
 });
+$('btComecar').addEventListener('click', () => {
+  S.est.conferido = true; S.sel = null;
+  salva(); abreFolha(false); $('rola').scrollTop = 0;
+  verTudo(); render();
+});
 $('avisos').addEventListener('click', (e) => {
   const b = e.target.closest('button'), card = e.target.closest('.aviso');
-  if (!b || !card) return;
+  if (!card) return;
+  // toque fora dos botões: mostra no mapa onde o pino caiu
+  if (!b) { if (!e.target.closest('iframe')) { centraEm(card.dataset.id); S.sel = card.dataset.id; desenha(); } return; }
   const id = card.dataset.id, c = S.conf.get(id);
   if (b.dataset.a === 'num' && c.numero) { S.cor[id] = [c.numero.lat, c.numero.lon, 'n']; grava('rota:correcoes', S.cor); recalcula(); }
   else if (b.dataset.a === 'mover') { modo({ tipo: 'mover', id }, 'Toque no mapa onde fica ' + S.porId.get(id).enderecoTexto); centraEm(id); }
@@ -877,7 +1160,9 @@ const ro = new ResizeObserver(redimensiona);
 ro.observe(cv);
 
 function verTudo() {
-  const pts = ativos().map(posicao).filter(Boolean);
+  area();
+  let pts = ativos().map(posicao).filter(Boolean);
+  if (!pts.length && S.pontos) pts = S.pontos.map(posicao).filter(Boolean);
   if (S.est && S.est.partida) pts.push(S.est.partida);
   if (!pts.length) return;
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
@@ -889,7 +1174,7 @@ function centraEm(id) {
   const p = S.porId.get(id), pos = p && posicao(p);
   if (!pos) return;
   const q = proj(pos.lat, pos.lon);
-  paraDeSeguir();
+  paraDeSeguir(); area();
   V.cx = q[0]; V.cy = q[1]; V.s = Math.max(V.s, 1.2);
   desenha();
 }
@@ -982,6 +1267,25 @@ function desenha() {
     ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; trecho(pts[0], inicio);
     ctx.strokeStyle = cor('--acc'); ctx.fillStyle = '#fff'; ctx.lineWidth = 6;
     setas(trecho(pts[0], inicio), 45, 5);
+  }
+  if (conferindo()) {
+    pts.forEach((x) => {
+      const c = S.conf.get(x.p.id);
+      if (!suspeito(x.p) || !c || !c.pin) return;
+      const a = tela.apply(null, proj(c.pin[0], c.pin[1])), b = tela.apply(null, proj(x.pos.lat, x.pos.lon));
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 12) return;
+      ctx.save(); ctx.strokeStyle = cor('--bad'); ctx.lineWidth = 2.5; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = cor('--bad'); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(a[0], a[1], 7, 0, 7); ctx.fill(); ctx.stroke();
+      if (c.metros) {
+        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, txt = c.metros + ' m';
+        ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const w = ctx.measureText(txt).width + 16;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(mx - w / 2, my - 12, w, 24, 12) : ctx.rect(mx - w / 2, my - 12, w, 24); ctx.fill();
+        ctx.fillStyle = cor('--bad'); ctx.fillText(txt, mx, my + 1);
+      }
+    });
   }
   for (let k = pts.length - 1; k >= 0; k--) {
     const x = pts[k], t = tela.apply(null, proj(x.pos.lat, x.pos.lon)), r = k === 0 ? 15 : 12;
@@ -1098,6 +1402,10 @@ if (N && guardada && guardada.data === hoje() && Array.isArray(guardada.linhas))
 
 if ('serviceWorker' in navigator && !dentroDoClaude() && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (navigator.serviceWorker.controller) {
+    const abriu = Date.now();
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (Date.now() - abriu < 20000) location.reload(); });
+  }
 }
 }
 </script>
