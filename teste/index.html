@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rota (teste do vidro)</title>
+<meta name="claude:search" content="Planejador de rota de entregas para celular. Abre a planilha do dia, confere se cada pino bate com a rua escrita, calcula a ordem pelas ruas reais com mão única e refaz a rota a cada entrega marcada. Mostra um mapa desenhado com as ruas, a lista das próximas paradas e um botão para abrir os próximos destinos no Google Maps.">
+<meta name="theme-color" content="#F2EFE9">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-src https://maps.google.com https://www.google.com; form-action 'none'; base-uri 'none'">
+<link rel="icon" href="icone-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:light;
+ --acc:#0040DD;--tinta:rgba(0,64,221,.12);--bad:#AE0018;--ok:#248A3D;--eu:#0A84FF;
+ --ink:#1C1C1E;--soft:#55555A;--bg:#FFFFFF;--line:rgba(60,60,67,.16);
+ --map:#F2EFE9;--rua:#FFFFFF;--ruaBorda:#D6D1C6;--feito:#B4AFA5;
+ --vidro:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,.3));
+ --vidroFolha:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.24));
+ --cartao:rgba(118,118,128,.1);--botao:rgba(255,255,255,.42);--aro:rgba(255,255,255,.7)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--map);color:var(--ink);font:16px/1.3 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-weight:700;letter-spacing:-.01em}
+button,label.bt,a.bt{font-family:inherit;font-size:16px;font-weight:600;line-height:1.1;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.9);
+ background:var(--botao);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;text-decoration:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,label.bt:focus-within,summary:focus-visible{outline:3px solid var(--eu);outline-offset:2px}
+svg{flex:none}
+.pri{background:var(--acc);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(0,64,221,.3),inset 0 1px 0 rgba(255,255,255,.35)}
+.vidro{background:var(--vidro);-webkit-backdrop-filter:blur(14px) saturate(220%);backdrop-filter:blur(14px) saturate(220%);box-shadow:0 6px 24px rgba(0,0,0,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+#mapa{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#topo{position:fixed;z-index:4;top:calc(12px + env(safe-area-inset-top));left:12px;max-width:calc(100% - 96px);height:44px;padding:0 16px 0 10px;border-radius:22px;display:flex;align-items:center;gap:9px}
+#topo .st{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.anel{--p:0;width:24px;height:24px;flex:none;border-radius:50%;background:conic-gradient(var(--acc) calc(var(--p) * 1%),rgba(60,60,67,.18) 0);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 4px))}
+#lado{position:fixed;z-index:2;top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#lado>label.bt{width:56px;height:52px;min-height:0;padding:0;border:0;border-radius:26px;flex-direction:column;gap:2px;font-size:10.5px}
+#arquivo{position:absolute;opacity:0;width:1px;height:1px}
+#flut{width:60px;padding:4px 0;border-radius:30px;display:flex;flex-direction:column;align-items:center}
+#flut button{width:56px;height:54px;min-height:0;padding:0;border:0;border-radius:24px;background:transparent;flex-direction:column;gap:3px;font-size:10.5px}
+#flut button span,#lado>label.bt span{line-height:1.05;text-align:center}
+#btSeguir svg{color:var(--acc)}
+#flut button.pri{background:var(--acc);color:#fff;box-shadow:none}#flut button.pri svg{color:#fff}
+#pilha{position:fixed;z-index:6;left:12px;right:84px;top:calc(66px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;pointer-events:none}#pilha>*{pointer-events:auto}
+#modo{display:none;background:var(--acc);color:#fff;border-radius:20px;padding:10px 12px;font-weight:600;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#modo.on{display:flex}#modo span{flex:1;font-size:15px}#modo button{border-color:rgba(255,255,255,.8);background:transparent;color:#fff;min-height:36px;border-radius:18px}
+#folha{position:fixed;z-index:3;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60vh;max-height:min(60dvh,560px);display:flex;flex-direction:column;overflow:hidden;
+ border-radius:36px;background:var(--vidroFolha);-webkit-backdrop-filter:blur(26px) saturate(230%);backdrop-filter:blur(26px) saturate(230%);
+ box-shadow:0 12px 40px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.35)}
+#folha.aberta{max-height:calc(100vh - 76px);max-height:calc(100dvh - 76px - env(safe-area-inset-top))}
+#puxa{flex:none;width:100%;height:24px;min-height:0;padding:0;border:0;border-radius:0;background:transparent}
+#puxa span{display:block;width:36px;height:5px;border-radius:3px;background:rgba(60,60,67,.3)}
+#rola{overflow-y:auto;overscroll-behavior:contain;padding:0 14px 14px;-webkit-overflow-scrolling:touch}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cab .tit{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.cab .tit b{font-size:17px;font-weight:600}
+.redondo{width:44px;height:44px;padding:0;border-radius:22px;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.pilula{font-size:12px;font-weight:600;color:var(--acc);background:var(--tinta);padding:2px 9px;border-radius:9px}
+.voltar{display:flex;margin:10px auto 0;min-height:36px;font-size:14px;color:var(--acc);background:var(--tinta);border-color:transparent}
+.grupo{margin:12px 0 0;padding:4px 14px;list-style:none;border-radius:22px;background:var(--cartao);border:1px solid var(--aro)}
+.grupo>li{padding:10px 0;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.grupo>li:last-child{border-bottom:0}
+.ic{width:30px;height:30px;border-radius:15px;flex:none;display:grid;place-items:center;background:rgba(120,120,128,.16);color:#3A3A3C}
+.ic.azul{background:var(--acc);color:#fff}.ic.verm{background:var(--bad);color:#fff}
+.end b{display:block;font-size:19px;font-weight:600;letter-spacing:-.2px}
+.end small{display:block;font-size:14px;color:var(--soft)}
+.cod span{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+.grupo>li.cods{flex-direction:column;align-items:stretch;gap:8px}
+.cods p{margin:0;font-size:14px;color:var(--soft)}
+.cods div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cods div span{background:rgba(255,255,255,.55);border-radius:10px;padding:7px 4px;text-align:center;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{display:inline-flex;align-items:center;min-height:24px;font-size:12px;font-weight:600;border-radius:12px;padding:2px 9px;border:0;background:var(--tinta);color:var(--acc)}
+.tag.bad{background:rgba(174,0,24,.1);color:var(--bad)}.tag.ok{background:rgba(36,138,61,.12);color:#1D6E31}
+button.tag{min-height:30px;box-shadow:none}
+.resumo{margin-top:12px;border-radius:22px;background:var(--cartao);border:1px solid var(--aro);padding:12px 12px 12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.resumo b{display:block;font-size:26px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.resumo small{display:block;font-size:14px;color:var(--soft)}
+.resumo .maps{height:52px;min-height:0;padding:0 14px;border-radius:18px;background:var(--tinta);color:var(--acc);flex-direction:column;gap:2px;font-size:14px;flex:none}
+.acoes{display:flex;gap:10px;position:sticky;bottom:0;z-index:1;margin:2px -14px 0;padding:10px 14px 0;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
+.acoes button{height:52px;border-radius:26px;font-size:17px}
+.acoes .nao{flex:1}.acoes .pri{flex:2}
+.fim{margin:12px 4px 4px;text-align:center;color:var(--soft);font-size:15px}
+.sec{margin:20px 4px 8px;font-size:15px;font-weight:600;color:var(--soft)}
+.aviso{background:rgba(255,255,255,.6);border:1.5px solid rgba(174,0,24,.45);border-radius:22px;padding:12px;margin:0 0 10px}
+.aviso h3{margin:0 0 4px;font-size:16px}.aviso p{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.aviso .gtit{margin:0 0 4px;font-size:13px}
+.aviso .gbox{position:relative;overflow:hidden;aspect-ratio:4/3;max-width:480px;margin:0 0 10px;border-radius:14px;background:#e5e3df}
+.aviso .gbox iframe{position:absolute;left:0;top:0;width:400px;height:300px;border:0;transform-origin:0 0}
+.aviso .bts{display:flex;gap:8px;flex-wrap:wrap}.aviso button{font-size:14px;min-height:40px;padding:0 14px}
+ol#lista{list-style:none;margin:0;padding:4px 6px;border-radius:22px;background:var(--cartao);border:1px solid var(--aro)}
+li.pt{border-bottom:1px solid var(--line)}li.pt:last-child{border-bottom:0}
+li.pt>button{width:100%;min-height:56px;padding:8px;border:0;border-radius:16px;background:transparent;justify-content:flex-start;gap:12px;text-align:left;font-weight:400}
+li.pt.sel>button{background:var(--tinta)}
+li.pt .n{width:32px;height:32px;border-radius:16px;flex:none;display:grid;place-items:center;font-size:14px;font-weight:700;background:#fff;color:var(--ink)}
+li.pt .n.prim{background:var(--acc);color:#fff}li.pt .n.bad{background:var(--bad);color:#fff}
+li.pt .txt{display:flex;flex-direction:column;gap:3px;flex:1}
+li.pt .txt b{font-size:16px;font-weight:600;line-height:1.25}
+li.pt .txt small{font-size:13px;color:var(--soft)}
+details{margin:12px 0 0;border-radius:22px;background:var(--cartao);border:1px solid var(--aro);padding:2px 14px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+details ul{list-style:none;padding:0;margin:0 0 10px}
+details li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+details li button{min-height:36px;font-size:14px;padding:0 12px}
+details p{font-size:14px;color:var(--soft)}
+textarea{width:100%;min-height:90px;font:14px/1.4 ui-monospace,monospace;background:rgba(255,255,255,.6);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:8px}
+.opcoes{margin-top:12px;display:flex;gap:10px;align-items:center;padding:10px;border-radius:22px;background:var(--cartao);border:1px solid var(--aro)}
+.opcoes a.bt{flex:1;font-size:15px}
+.sw{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;padding-right:4px}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+#partida{margin:10px 4px 0;font-size:13px;color:var(--soft)}#partida b{color:var(--ink);font-weight:600}
+.linha{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+.zerar{color:var(--bad)}
+footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
+#toast{background:rgba(28,28,30,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+ color:#fff;border-radius:20px;padding:10px 12px 10px 16px;display:none;gap:10px;align-items:center;font-size:15px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
+#toast.on{display:flex}#toast span{flex:1}#toast button{background:rgba(255,255,255,.16);color:#fff;border-color:transparent;min-height:36px}
+#vazio{padding:2px 6px 6px;text-align:center}
+#vazio h2{font-size:26px;line-height:1.1;margin:4px 0 10px;letter-spacing:-.3px}
+#vazio p{margin:0 auto 16px;color:var(--soft);font-size:15px;max-width:30em}
+#vazio label.bt{height:52px;padding:0 24px;border-radius:26px;font-size:17px}
+#vazio .teste{font-size:13px;margin:14px auto 0}
+.oculto{display:none!important}
+@media(min-width:900px){#folha{left:16px;right:auto;width:400px;top:calc(68px + env(safe-area-inset-top));bottom:16px;max-height:none}#folha.aberta{max-height:none}#puxa{display:none}#rola{padding-top:14px}}
+@media(max-height:720px){#flut button span,#lado>label.bt span{display:none}#flut button{height:44px}#lado>label.bt{height:44px;width:44px}}
+@media(prefers-reduced-transparency:reduce){.vidro,#folha{background:rgba(250,250,250,.96);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.vidro,#folha{background:rgba(250,250,250,.94)}}
+@media(prefers-reduced-motion:no-preference){#folha{transition:max-height .25s ease}}
+</style>
+</head>
+<body>
+<canvas id="mapa" aria-label="Mapa da rota"></canvas>
+<input type="file" id="arquivo" accept=".xlsx,.xls,.csv">
+<div id="topo" class="vidro"><span id="anel" class="anel oculto" aria-hidden="true"></span><span class="st" id="status">Abra a planilha do dia</span></div>
+<div id="lado">
+ <div id="flut" class="vidro">
+  <button id="btSeguir" title="Seguir minha posição ao vivo" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 3.5L3 10.6l7.2 2.2 2.2 7.2z" fill="currentColor" stroke="none"/></svg><span>Seguir</span></button>
+  <button id="btGps" title="Usar meu GPS como partida"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>GPS</span></button>
+  <button id="btAqui" title="Marcar no mapa onde estou"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span>Estou aqui</span></button>
+  <button id="btFechar" title="Marcar rua onde carro não passa"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="6" rx="1.5"/><path d="M7 8l4 6M13 8l4 6M6 14v6M18 14v6"/></svg><span>Rua fechada</span></button>
+  <button id="btCentro" title="Mostrar a rota inteira"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Ver tudo</span></button>
+ </div>
+</div>
+<section id="folha" aria-label="Paradas">
+ <button id="puxa" aria-expanded="false" aria-label="Abrir a lista inteira"><span></span></button>
+ <div id="rola">
+  <section id="vazio">
+   <h2>Sua rota, refeita a cada entrega</h2>
+   <p>Abra a planilha que o SPX manda. A página confere os pinos, monta a ordem pelas ruas de verdade e recalcula quando você marca "Entregue". A planilha não sai do seu celular.</p>
+   <label class="bt pri" for="arquivo">Abrir planilha do dia</label>
+   <p id="carregandoMapa" style="margin-top:16px">Carregando mapa de ruas…</p>
+   <p class="teste">Este é o teste do visual novo. O progresso do dia é o mesmo do app de sempre.</p>
+  </section>
+  <div id="app" class="oculto">
+   <div id="prox"></div>
+   <h3 id="titAvisos" class="sec oculto">Pinos para conferir</h3>
+   <section id="avisos"></section>
+   <h3 id="titLista" class="sec">Todas as paradas</h3>
+   <ol id="lista"></ol>
+   <details id="secNao"><summary id="sumNao">Não deu (0)</summary><ul id="listaNao"></ul></details>
+   <details id="secOk"><summary id="sumOk">Entregues (0)</summary><ul id="listaOk"></ul></details>
+   <div id="barra" class="opcoes oculto">
+    <a class="bt pri" id="btMaps" href="#" target="_blank" rel="noopener">Abrir próximos 10 no Maps</a>
+    <label class="sw"><input type="checkbox" id="sacos"> Sacos</label>
+   </div>
+   <div id="partida"></div>
+   <details><summary>Correções de pino (backup)</summary>
+    <p>As correções ficam neste celular e valem nos próximos dias. Copie e guarde em algum lugar de vez em quando.</p>
+    <div class="linha"><button id="btCopiar">Copiar correções</button><button id="btColar">Colar correções</button></div>
+    <textarea id="txtCor" aria-label="Correções em texto"></textarea>
+   </details>
+   <div class="linha"><label class="bt" for="arquivo">Abrir outra planilha</label><button id="btZerar" class="zerar">Zerar esta lista</button></div>
+   <footer>Teste do visual novo. Mapa: © colaboradores do OpenStreetMap (ODbL). Distâncias aproximadas pelas ruas.</footer>
+  </div>
+ </div>
+</section>
+<div id="pilha">
+ <div id="modo"><span id="modoTxt"></span><button id="modoSair">Cancelar</button></div>
+ <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
+</div>
+
+<script src="xlsx.full.min.js"></script>
+<script src="nucleo.js"></script>
+<script>
+{
+const N = window.Nucleo;
+// nucleo.js nao chegou (sinal caiu no meio do download): avisa em vez de erro tecnico
+const APP_INCOMPLETO = 'O app não terminou de baixar (sinal fraco). Feche o app e abra de novo.';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const km = (m) => (m / 1000).toFixed(1).replace('.', ',') + ' km';
+const S = {
+  idx: null, pontos: [], porId: new Map(), conf: new Map(), dia: null, ordem: [], trechos: [], metros: 0,
+  pegos: new Set(), est: null, cor: {}, modo: null, sel: null, calcId: 0, desfazer: null, avisouGuardar: false
+};
+
+/* ---------- guardar no celular ---------- */
+function ler(k, padrao) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return padrao; } }
+function grava(k, v) {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) {
+    if (!S.avisouGuardar) { S.avisouGuardar = true; toast('Este navegador não deixa guardar o progresso. Se recarregar a página, marque de novo.'); }
+    return false;
+  }
+}
+function hoje() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function salva() { if (S.dia) grava(S.dia, S.est); }
+S.cor = ler('rota:correcoes', {});
+S.fechadas = ler('rota:fechadas', []);
+/* pinos bons de outros dias (rua|numero -> [lat, lon, cep, bairro]): dizem onde cada numero fica
+   na rua e ajudam a acertar o ponto de um pino suspeito. Ficam so neste celular. */
+S.bons = ler('rota:pinosBons', {});
+const MAX_BONS = 4000;
+function lembraPino(p, lat, lon) {
+  if (!p.numero) return;
+  delete S.bons[p.id];
+  S.bons[p.id] = [Math.round(lat * 1e6) / 1e6, Math.round(lon * 1e6) / 1e6, p.cep || '', p.bairro || ''];
+}
+function gravaBons() {
+  const ks = Object.keys(S.bons);
+  for (let i = 0; i < ks.length - MAX_BONS; i++) delete S.bons[ks[i]];
+  grava('rota:pinosBons', S.bons);
+}
+function refsGuardadas() {
+  return Object.keys(S.bons).map((id) => {
+    const v = S.bons[id], k = id.split('|');
+    return { ruaNorm: k[0], numero: k[1], lat: v[0], lon: v[1], cep: v[2], bairro: v[3] };
+  });
+}
+/* correcoes de antes de 25/12 (sem origem) saem de uso: as do "Usar a rua escrita" punham o ponto
+   longe do numero, e toque no mapa pode ter sido teste. Ficam em rota:correcoesAntigas, nada e apagado */
+function aposentaAntigas() {
+  const ids = Object.keys(S.cor).filter((id) => !Array.isArray(S.cor[id]) || S.cor[id].length < 3);
+  if (!ids.length) return;
+  const velhas = ler('rota:correcoesAntigas', {});
+  ids.forEach((id) => { velhas[id] = S.cor[id]; delete S.cor[id]; });
+  grava('rota:correcoesAntigas', velhas);
+  grava('rota:correcoes', S.cor);
+  toast((ids.length > 1 ? ids.length + ' correções antigas saíram' : 'Uma correção antiga saiu') +
+    ' de uso: agora o ponto vai pelo número da casa e o Maps pelo endereço escrito.');
+}
+
+/* ---------- calculo (worker; sem worker, aqui mesmo) ---------- */
+let W = null, seq = 0;
+const esperando = new Map();
+const cacheLocal = new Map();
+try {
+  W = new Worker('worker.js');
+  W.onmessage = (e) => {
+    const f = esperando.get(e.data.id);
+    if (!f) return;
+    esperando.delete(e.data.id);
+    if (e.data.tipo === 'erro') f.rej(new Error(e.data.msg)); else f.res(e.data);
+  };
+  W.onerror = () => { W = null; esperando.forEach((f) => f.rej(new Error('worker'))); esperando.clear(); };
+} catch (e) { W = null; }
+async function calcLocal(msg) {
+  await mapaPronto;
+  return N.atende(msg, S.idx, cacheLocal);
+}
+function calc(msg) {
+  if (!W) return calcLocal(msg);
+  return new Promise((res, rej) => {
+    const id = ++seq;
+    esperando.set(id, { res, rej });
+    W.postMessage(Object.assign({ id }, msg));
+  }).catch((e) => { if (e.message === 'worker') return calcLocal(msg); throw e; });
+}
+
+/* ---------- mapa de ruas ---------- */
+let caixas = null;
+const mapaPronto = fetch('ruas.json').then((r) => {
+  if (!r.ok) throw new Error('mapa ' + r.status);
+  return r.json();
+}).then((ruas) => {
+  S.idx = N.indiceRuas(ruas);
+  caixas = S.idx.linhas.map((l) => {
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+    l.forEach((i) => { const x = S.idx.x[i], y = -S.idx.y[i]; a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); });
+    return [a, b, c, d];
+  });
+  $('carregandoMapa').textContent = '';
+  desenha();
+}).catch((e) => { $('carregandoMapa').textContent = N ? 'Não consegui carregar o mapa de ruas: ' + e.message : APP_INCOMPLETO; });
+
+/* ---------- planilha ---------- */
+// a biblioteca mora junto com o app; se a primeira carga falhou, tenta de novo antes de desistir
+function carregaXlsx() {
+  return new Promise((ok) => {
+    const sc = document.createElement('script');
+    sc.src = 'xlsx.full.min.js';
+    sc.onload = sc.onerror = () => ok();
+    document.head.appendChild(sc);
+  });
+}
+$('arquivo').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!N) { toast(APP_INCOMPLETO); return; }
+  if (!window.XLSX) await carregaXlsx();
+  if (!window.XLSX) { toast('A biblioteca de planilha não carregou. Feche o app, abra de novo com internet e tente outra vez.'); return; }
+  try {
+    const wb = /\.csv$/i.test(f.name) ? XLSX.read(await f.text(), { type: 'string' }) : XLSX.read(await f.arrayBuffer(), { type: 'array' });
+    const linhas = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+    await abre(linhas, f.name, true);
+  } catch (err) { toast('Não consegui ler essa planilha: ' + err.message); }
+});
+
+async function abre(linhas, nome, gravar) {
+  const pacotes = N.lePlanilha(linhas);
+  if (!pacotes.length) { toast('Não achei pacotes nessa planilha.'); return; }
+  if (gravar) grava('rota:planilha', { data: hoje(), nome, linhas });
+  const pontos = N.agrupa(pacotes);
+  const dia = 'rota:' + hoje() + ':' + (pacotes[0].at || nome);
+  const padrao = { entregues: [], tns: [], naoDeu: [], ignorados: [], partida: null, sacos: false, maiorDezena: 0 };
+  // mesma rota do dia ja aberta: o que esta na memoria vale mais (o celular pode nao guardar)
+  const anterior = S.dia === dia && S.est ? S.est : ler(dia, {});
+  S.calcId++;
+  S.ordem = []; S.trechos = []; S.trechoDe = new Map(); S.caminhoAte = new Map(); S.pegos = new Set(); S.partidaUsada = null; S.sel = null; S.metros = 0;
+  S.dia = dia;
+  S.est = Object.assign(padrao, anterior);
+  S.pontos = pontos;
+  S.porId = new Map(pontos.map((p) => [p.id, p]));
+  // estado antigo sem codigos de pacote: deriva dos enderecos entregues
+  if (!anterior.tns) S.est.entregues.forEach((id) => { const p = S.porId.get(id); if (p) p.pacotes.forEach((x) => S.est.tns.push(x.tn)); });
+  $('sacos').checked = S.est.sacos;
+  $('vazio').classList.add('oculto');
+  $('app').classList.remove('oculto');
+  $('barra').classList.remove('oculto');
+  status('Conferindo pinos…');
+  try {
+    aposentaAntigas();
+    const r = await calc({
+      tipo: 'conferir', refs: refsGuardadas(),
+      pontos: pontos.map((p) => ({ id: p.id, ruaNorm: p.ruaNorm, numero: p.numero, bairro: p.bairro, cep: p.cep, pinos: p.pinos }))
+    });
+    S.conf = new Map(pontos.map((p, i) => [p.id, r.conf[i]]));
+    pontos.forEach((p, i) => {
+      const c = r.conf[i];
+      if (c.status === 'ok' && c.metros <= N.PINO_BOM_M && !S.cor[p.id]) lembraPino(p, c.pin[0], c.pin[1]);
+    });
+    gravaBons();
+  } catch (err) { S.conf = new Map(); toast('Não consegui conferir os pinos: ' + err.message); }
+  salva();
+  redimensiona();
+  verTudo();
+  await recalcula();
+  gpsAutomatico();
+}
+
+/* ---------- pontos ---------- */
+function ignorado(p) { return S.est.ignorados.includes(p.id); }
+function suspeito(p) { const c = S.conf.get(p.id); return !!c && c.status !== 'ok' && !S.cor[p.id] && !ignorado(p); }
+function posicao(p) {
+  const c = S.cor[p.id];
+  if (c) return { lat: c[0], lon: c[1] };
+  const cf = S.conf.get(p.id);
+  // pino suspeito: onde o numero da casa cai na rua escrita, pelas entregas vizinhas
+  if (cf && cf.numero && !ignorado(p)) return { lat: cf.numero.lat, lon: cf.numero.lon };
+  // sem vizinho para comparar: so para a ordem da rota (o Maps vai pelo endereco escrito)
+  if (cf && cf.status === 'longe' && cf.naRua && !ignorado(p)) return { lat: cf.naRua.lat, lon: cf.naRua.lon };
+  if (cf && cf.pin) return { lat: cf.pin[0], lon: cf.pin[1] };
+  if (p.lat != null) return { lat: p.lat, lon: p.lon };
+  return null;
+}
+/* um endereco segue ativo enquanto tiver pacote nao entregue (pacote novo no mesmo endereco volta para a rota) */
+function ativo(p) {
+  if (S.est.naoDeu.includes(p.id)) return false;
+  const feitos = new Set(S.est.tns);
+  return p.pacotes.some((x) => !feitos.has(x.tn));
+}
+function ativos() { return S.pontos.filter(ativo); }
+function visiveis() { return S.ordem.filter((id) => { const p = S.porId.get(id); return p && ativo(p); }); }
+function destino(p) {
+  // pino que veio errado ou foi mexido no app: o Google acha pelo endereco escrito (acerta mais que o app)
+  const cf = S.conf.get(p.id), pos = posicao(p);
+  if (S.cor[p.id] || (cf && cf.status !== 'ok') || !pos) return N.destinoMaps(p, { status: 'texto' });
+  return N.destinoMaps(p, null, [pos.lat, pos.lon]);
+}
+function complementos(p) {
+  const c = new Set();
+  p.pacotes.forEach((x) => { const t = x.endereco.split(',').slice(2).join(',').trim(); if (t) c.add(t); });
+  return Array.from(c).join(' · ');
+}
+
+/* ---------- rota ---------- */
+/* so um calculo por vez: pedidos que chegam no meio viram um so, feito no fim */
+async function recalcula() {
+  if (S.rodando) { S.denovo = true; return; }
+  S.rodando = true;
+  try { await calculaRota(); } finally {
+    S.rodando = false;
+    if (S.denovo) { S.denovo = false; recalcula(); }
+  }
+}
+
+function ordemShopee(lista) {
+  return lista.slice().sort((a, b) => (a.p.seq || 1e9) - (b.p.seq || 1e9)).map((x) => x.p.id);
+}
+
+async function calculaRota() {
+  const lista = ativos().map((p) => ({ p, pos: posicao(p) }));
+  const com = lista.filter((x) => x.pos), sem = lista.filter((x) => !x.pos);
+  if (!com.length) { S.ordem = sem.map((x) => x.p.id); S.trechoDe = new Map(); S.metros = 0; render(); return; }
+  let partida = S.est.partida;
+  if (!partida) {
+    const prim = com.slice().sort((a, b) => (a.p.seq || 1e9) - (b.p.seq || 1e9))[0];
+    partida = { lat: prim.pos.lat, lon: prim.pos.lon, origem: 'primeira', id: prim.p.id };
+  }
+  const soltos = Array.from(N.soltos(com.map((x) => x.p), S.est.maiorDezena));
+  const meu = ++S.calcId;
+  status('Calculando rota…');
+  try {
+    const r = await calc({
+      tipo: 'rota', partida: { lat: partida.lat, lon: partida.lon }, sacos: S.est.sacos, soltos, fechadas: S.fechadas,
+      pontos: com.map((x) => ({ id: x.p.id, lat: x.pos.lat, lon: x.pos.lon, dezena: x.p.dezena }))
+    });
+    if (meu !== S.calcId) return;
+    const ids = r.ordem.slice(1).map((i) => com[i - 1].p.id);
+    S.ordem = ids.concat(sem.map((x) => x.p.id));
+    S.trechoDe = new Map(ids.map((id, k) => [id, r.trechos[k]]));
+    S.caminhoAte = new Map(ids.map((id, k) => [id, r.caminhos ? r.caminhos[k] : null]));
+    S.metros = r.metros;
+    S.pegos = new Set((r.pegos || []).map((i) => com[i - 1].p.id));
+    S.partidaUsada = partida;
+  } catch (err) {
+    if (meu !== S.calcId) return;
+    // sem mapa ou sem calculo: pelo menos a ordem da Shopee
+    S.ordem = ordemShopee(com).concat(sem.map((x) => x.p.id));
+    S.caminhoAte = new Map();
+    S.trechoDe = new Map(); S.metros = 0; S.pegos = new Set();
+    toast('Não consegui calcular a rota (' + err.message + '). Mostrando a ordem da Shopee.');
+  }
+  if (meu === S.calcId) render();
+}
+
+function menorDezenaRestante() {
+  let m = Infinity;
+  ativos().forEach((p) => {
+    if (p.dezena != null && posicao(p) && p.dezena >= S.est.maiorDezena && !S.pegos.has(p.id)) m = Math.min(m, p.dezena);
+  });
+  return m;
+}
+
+function marca(id, lista) {
+  const p = S.porId.get(id);
+  if (!p || !ativo(p)) return;
+  S.desfazer = JSON.stringify(S.est);
+  if (lista === 'entregues') {
+    if (p.dezena != null && p.dezena <= menorDezenaRestante()) S.est.maiorDezena = Math.max(S.est.maiorDezena, p.dezena);
+    if (!S.est.entregues.includes(id)) S.est.entregues.push(id);
+    p.pacotes.forEach((x) => { if (!S.est.tns.includes(x.tn)) S.est.tns.push(x.tn); });
+  } else {
+    S.est.naoDeu.push(id);
+  }
+  const pos = posicao(p);
+  if (pos) S.est.partida = { lat: pos.lat, lon: pos.lon, origem: 'entrega', id };
+  salva();
+  toast((lista === 'entregues' ? 'Entregue: ' : 'Não deu: ') + p.enderecoTexto, true);
+  render();
+  recalcula();
+}
+function tira(lista, id) {
+  S.desfazer = JSON.stringify(S.est);
+  S.est[lista] = S.est[lista].filter((x) => x !== id);
+  if (lista === 'entregues') {
+    const p = S.porId.get(id);
+    if (p) { const tns = new Set(p.pacotes.map((x) => x.tn)); S.est.tns = S.est.tns.filter((t) => !tns.has(t)); }
+  }
+  salva();
+  render();
+  recalcula();
+}
+
+/* ---------- tela ---------- */
+function status(t) { $('status').textContent = t; }
+
+function textoPartida() {
+  const pt = S.partidaUsada;
+  if (!pt) return '';
+  if (pt.origem === 'gps') return 'seu GPS' + (pt.prec ? ' (±' + Math.round(pt.prec) + ' m)' : '');
+  if (pt.origem === 'toque') return 'ponto marcado no mapa';
+  const p = pt.id && S.porId.get(pt.id);
+  if (pt.origem === 'entrega') return 'última entrega' + (p ? ', ' + p.enderecoTexto : '');
+  return 'primeira parada da Shopee' + (p ? ', ' + p.enderecoTexto : '');
+}
+
+function linhaParadas(p) {
+  const n = p.pacotes.length;
+  const par = p.paradas.length ? 'parada ' + p.paradas.join(', ') : 'sem parada';
+  return par + ' · ' + n + (n > 1 ? ' pacotes' : ' pacote') + (p.bairro ? ' · ' + p.bairro : '');
+}
+
+function textoNumero(n) {
+  if (n.como === 'mesmo') return 'Já tenho um pino bom neste mesmo número: o ponto foi para lá.';
+  if (n.como === 'entre') return 'Pelo número, fica entre o ' + n.de + ' e o ' + n.ate + ' desta rua: o ponto foi para lá.';
+  return 'Pelo número, fica perto do ' + n.de + ' desta rua (aproximado): o ponto foi para lá.';
+}
+function textoAviso(p) {
+  const c = S.conf.get(p.id), num = c.numero ? ' ' + textoNumero(c.numero) : '';
+  if (c.status === 'longe') return 'O pino está a ' + c.metros + ' m da ' + p.rua + '. Ele cai na ' + (c.ruaDoPino || 'outra rua') + '.' +
+    (num || ' Não tenho outra entrega desta rua para comparar: o Maps vai pelo endereço escrito.');
+  if (c.status === 'divergente') return 'Este endereço veio com pinos a ' + c.metros + ' m um do outro.' + num;
+  if (c.status === 'sem_rua') return 'Não achei a ' + p.rua + ' no mapa. O pino cai na ' + (c.ruaDoPino || 'rua sem nome') + '.';
+  return 'Este endereço veio sem pino.' + (num || ' Vou mandar o Maps pelo endereço escrito.');
+}
+
+/* pino de duvida: o Google procura o endereco escrito (o mesmo texto do botao Maps) e mostra onde achou.
+   Os avisos mudam no lugar: refazer o HTML recarregaria o mapa do Google a cada entrega. */
+function linkGoogle(p) {
+  return 'https://maps.google.com/maps?q=' + N.destinoMaps(p, { status: 'texto' }) + '&hl=pt-BR&z=17&output=embed';
+}
+function poe(el, html) { if (el._h !== html) { el._h = html; el.innerHTML = html; } }
+function renderAvisos(at) {
+  const box = $('avisos'), quer = at.filter(suspeito), ids = new Set(quer.map((p) => p.id));
+  Array.from(box.children).forEach((el) => { if (!ids.has(el.dataset.id)) el.remove(); });
+  let cur = box.firstElementChild;
+  quer.forEach((p) => {
+    let el = cur && cur.dataset.id === p.id ? cur : null;
+    if (el) cur = cur.nextElementSibling;
+    else {
+      el = Array.from(box.children).find((x) => x.dataset.id === p.id);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'aviso'; el.dataset.id = p.id;
+        el.innerHTML = '<div class="txt"></div><p class="gtit">Onde o Google acha este endereço:</p>' +
+          '<div class="gbox"><iframe loading="lazy" referrerpolicy="no-referrer"></iframe></div><div class="bts"></div>';
+      }
+      box.insertBefore(el, cur);
+    }
+    const c = S.conf.get(p.id), f = el.querySelector('iframe'), src = linkGoogle(p);
+    if (f.dataset.src !== src) { f.dataset.src = src; f.title = 'Google Maps: ' + p.enderecoTexto; f.src = src; }
+    poe(el.querySelector('.txt'), '<h3>Pino suspeito: ' + esc(p.enderecoTexto) + '</h3><p>' + esc(linhaParadas(p)) + '. ' + esc(textoAviso(p)) + '</p>');
+    poe(el.querySelector('.bts'), (c.numero ? '<button data-a="num">Usar o número</button>' : '') +
+      '<button data-a="mover">Mover no mapa</button>' + (c.status !== 'sem_pino' ? '<button data-a="ignorar">Pino está certo</button>' : ''));
+  });
+  escalaGoogle();
+}
+/* abaixo de 400x300 o Google esconde o endereco do cartao: o quadro tem esse tamanho e encolhe para caber */
+function escalaGoogle() {
+  document.querySelectorAll('#avisos .gbox').forEach((b) => {
+    const w = b.clientWidth, f = b.firstElementChild;
+    if (!w) return;
+    if (w >= 400) { f.style.transform = ''; f.style.width = w + 'px'; f.style.height = w * 0.75 + 'px'; }
+    else { f.style.transform = 'scale(' + w / 400 + ')'; f.style.width = '400px'; f.style.height = '300px'; }
+  });
+}
+window.addEventListener('resize', escalaGoogle);
+
+function render() {
+  const at = ativos();
+  progresso();
+  $('partida').innerHTML = S.partidaUsada ? 'Saindo de: <b>' + esc(textoPartida()) + '</b>' : '';
+
+  renderAvisos(at);
+  $('titAvisos').classList.toggle('oculto', !at.some(suspeito));
+
+  const vis = visiveis(), dest = emDestaque();
+  $('titLista').textContent = 'Todas as paradas (' + vis.length + ')';
+  $('lista').innerHTML = vis.map((id, k) => {
+    const p = S.porId.get(id);
+    const tags = [];
+    if (S.est.sacos && p.dezena != null) tags.push('<span class="tag">saco ' + p.dezena + '-' + (p.dezena + 9) + '</span>');
+    if (S.pegos.has(id)) tags.push('<span class="tag">no caminho</span>');
+    if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'pelo número' : 'pino corrigido') + '</span>');
+    if (suspeito(p)) tags.push('<span class="tag bad">pino suspeito</span>');
+    if (!posicao(p)) tags.push('<span class="tag bad">sem pino</span>');
+    const tr = S.trechoDe && S.trechoDe.get(id);
+    const dist = tr != null ? ' · a ' + (tr < 1000 ? Math.round(tr) + ' m' : km(tr)) : '';
+    const n = 'n' + (k === 0 ? ' prim' : '') + (suspeito(p) ? ' bad' : '');
+    return '<li class="pt' + (id === dest ? ' sel' : '') + '" data-id="' + esc(id) + '"><button><span class="' + n + '">' + (k + 1) + '</span><span class="txt">' +
+      '<b>' + esc(p.enderecoTexto) + '</b><small>' + esc(linhaParadas(p) + dist) + '</small>' +
+      (tags.length ? '<span class="tags">' + tags.join('') + '</span>' : '') + '</span></button></li>';
+  }).join('');
+  renderProx();
+
+  const nao = S.est.naoDeu.map((id) => S.porId.get(id)).filter(Boolean);
+  $('sumNao').textContent = 'Não deu (' + nao.length + ')';
+  $('listaNao').innerHTML = nao.map((p) => '<li data-id="' + esc(p.id) + '"><span>' + esc(p.enderecoTexto) + '</span><button data-a="denovo">Tentar de novo</button></li>').join('');
+  const ok = S.est.entregues.map((id) => S.porId.get(id)).filter(Boolean);
+  $('sumOk').textContent = 'Entregues (' + ok.length + ')';
+  $('listaOk').innerHTML = ok.map((p) => '<li data-id="' + esc(p.id) + '"><span>' + esc(p.enderecoTexto) + '</span><button data-a="volta">Desfazer</button></li>').join('');
+
+  const prox = visiveis().slice(0, 10).map((id) => destino(S.porId.get(id)));
+  const bt = $('btMaps');
+  if (prox.length) { bt.href = N.linksMaps(prox)[0]; bt.classList.remove('oculto'); } else bt.classList.add('oculto');
+  desenha();
+}
+
+/* ---------- folha de vidro: parada em destaque ---------- */
+const IC = {
+  pino: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16" stroke-width="2.4"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  caixa: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
+  lista: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></svg>',
+  mais: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
+  maps: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="20" height="20"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
+  ok: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="19" height="19" stroke-width="2.8"><path d="M4 12.5l5 5L20 6.5"/></svg>'
+};
+function progresso() {
+  let tot = 0, ok = 0;
+  const feitos = new Set(S.est.tns);
+  S.pontos.forEach((p) => p.pacotes.forEach((x) => { tot++; if (feitos.has(x.tn)) ok++; }));
+  status(tot && ok === tot ? 'Tudo entregue!' : ok + ' de ' + tot + ' entregues');
+  $('anel').classList.remove('oculto');
+  $('anel').style.setProperty('--p', tot ? (ok / tot * 100).toFixed(1) : '0');
+}
+function emDestaque() {
+  const vis = visiveis();
+  return S.sel && vis.includes(S.sel) ? S.sel : (vis[0] || null);
+}
+function renderProx() {
+  const box = $('prox'), vis = visiveis(), id = emDestaque();
+  box.dataset.id = id || '';
+  if (!id) {
+    const nao = S.est.naoDeu.length;
+    box.innerHTML = '<div class="cab"><span class="redondo" aria-hidden="true"></span><div class="tit"><b>Nada para entregar agora</b></div>' +
+      '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+      '<p class="fim">' + (nao ? nao + (nao > 1 ? ' endereços ficaram' : ' endereço ficou') + ' em "Não deu". Dá para tentar de novo pela lista.' : 'Tudo entregue. Bom descanso.') + '</p>';
+    return;
+  }
+  const p = S.porId.get(id), k = vis.indexOf(id), prim = k === 0, n = p.pacotes.length;
+  const pilula = p.paradas.length ? (p.paradas.length > 1 ? 'Paradas ' + p.paradas.join(', ') : 'Parada ' + p.paradas[0]) : 'Sem número de parada';
+  const sub = [p.bairro, complementos(p)].filter(Boolean).join(' · ');
+  const tags = [];
+  if (S.pegos.has(id)) tags.push('<span class="tag">no caminho</span>');
+  if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'ponto pelo número' : 'pino corrigido') + '</span>');
+  if (suspeito(p)) tags.push('<button class="tag bad" data-a="aviso">Pino suspeito: ver aviso</button>');
+  if (!posicao(p)) tags.push('<span class="tag bad">sem pino: o Maps vai pelo endereço</span>');
+  const tns = p.pacotes.map((x) => x.tn);
+  const cods = tns.length <= 3
+    ? tns.map((t) => '<li class="cod"><span class="ic">' + IC.caixa + '</span><span>' + esc(t) + '</span></li>').join('')
+    : '<li class="cods"><p>' + n + ' pacotes neste endereço</p><div>' + tns.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div></li>';
+  const tr = S.trechoDe && S.trechoDe.get(id);
+  const grande = prim ? (tr == null ? 'Sem distância' : tr < 30 ? 'Aqui perto' : tr < 1000 ? Math.round(tr) + ' m' : km(tr)) : (k + 1) + 'ª da rota';
+  const resto = vis.length - 1;
+  const pequeno = prim ? (tr != null && tr >= 30 ? 'pelas ruas · ' : '') + 'depois desta, ' + resto + (resto === 1 ? ' ponto' : ' pontos') + (S.metros ? ' · ' + km(S.metros) : '')
+    : 'Fora da ordem: a rota refaz depois';
+  box.innerHTML = '<div class="cab">' +
+    '<button class="redondo" data-a="lista" aria-label="Ver todas as paradas">' + IC.lista + '</button>' +
+    '<div class="tit"><b>' + (prim ? 'Próxima parada' : 'Parada escolhida') + '</b><span class="pilula">' + esc(pilula) + '</span></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    (prim ? '' : '<button class="voltar" data-a="voltar">Voltar para a próxima parada</button>') +
+    '<ul class="grupo">' +
+    '<li class="end"><span class="ic ' + (suspeito(p) ? 'verm' : 'azul') + '">' + IC.pino + '</span><span><b>' + esc(p.enderecoTexto) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></li>' +
+    (tags.length ? '<li class="tags">' + tags.join('') + '</li>' : '') + cods + '</ul>' +
+    '<div class="resumo"><div><b>' + esc(grande) + '</b><small>' + esc(pequeno) + '</small></div>' +
+    '<a class="bt maps" target="_blank" rel="noopener" href="' + esc(N.linksMaps([destino(p)])[0]) + '">' + IC.maps + 'Abrir no Maps</a></div>' +
+    '<div class="acoes"><button class="nao" data-a="nao">Não deu</button><button class="pri" data-a="ok">' + IC.ok + (n > 1 ? 'Entregue os ' + n : 'Entregue') + '</button></div>';
+}
+function abreFolha(sim) {
+  $('folha').classList.toggle('aberta', sim);
+  $('puxa').setAttribute('aria-expanded', sim ? 'true' : 'false');
+  $('puxa').setAttribute('aria-label', sim ? 'Recolher a lista' : 'Abrir a lista inteira');
+}
+const suave = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+function rolaPara(el) { abreFolha(true); if (el) setTimeout(() => el.scrollIntoView({ block: 'start', behavior: suave() }), 30); }
+// parada escolhida na lista ou no mapa vai para o destaque, com a folha recolhida
+function mostra(id) { S.sel = id; abreFolha(false); $('rola').scrollTop = 0; render(); }
+$('puxa').addEventListener('click', () => {
+  const abrir = !$('folha').classList.contains('aberta');
+  abreFolha(abrir);
+  if (!abrir) $('rola').scrollTop = 0;
+});
+$('prox').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const id = $('prox').dataset.id, a = b.dataset.a;
+  if (a === 'ok' || a === 'nao') { S.sel = null; marca(id, a === 'ok' ? 'entregues' : 'naoDeu'); $('rola').scrollTop = 0; }
+  else if (a === 'voltar') { S.sel = null; render(); }
+  else if (a === 'lista') rolaPara($('titLista'));
+  else if (a === 'mais') rolaPara($('barra'));
+  else if (a === 'aviso') rolaPara(document.querySelector('#avisos .aviso[data-id="' + CSS.escape(id) + '"]'));
+});
+// area do mapa que a folha nao cobre: e ali que a rota e o carro ficam centrados
+function area() {
+  if (matchMedia('(min-width: 900px)').matches) {
+    const esq = 432, dir = 84;
+    V.ox = esq + (V.w - esq - dir) / 2; V.oy = V.h / 2;
+    V.aw = Math.max(80, V.w - esq - dir - 40); V.ah = Math.max(80, V.h - 120);
+  } else {
+    const topo = 64, fundo = V.h - Math.min(V.h * 0.6, 560) - 8, dir = 72;
+    V.ox = (V.w - dir) / 2; V.oy = (topo + fundo) / 2;
+    V.aw = Math.max(80, V.w - dir - 40); V.ah = Math.max(80, fundo - topo - 30);
+  }
+}
+
+/* ---------- botoes ---------- */
+$('lista').addEventListener('click', (e) => {
+  const li = e.target.closest('li.pt');
+  if (!li || !e.target.closest('button')) return;
+  centraEm(li.dataset.id);
+  mostra(li.dataset.id);
+});
+$('avisos').addEventListener('click', (e) => {
+  const b = e.target.closest('button'), card = e.target.closest('.aviso');
+  if (!b || !card) return;
+  const id = card.dataset.id, c = S.conf.get(id);
+  if (b.dataset.a === 'num' && c.numero) { S.cor[id] = [c.numero.lat, c.numero.lon, 'n']; grava('rota:correcoes', S.cor); recalcula(); }
+  else if (b.dataset.a === 'mover') { modo({ tipo: 'mover', id }, 'Toque no mapa onde fica ' + S.porId.get(id).enderecoTexto); centraEm(id); }
+  else if (b.dataset.a === 'ignorar') { S.est.ignorados.push(id); salva(); recalcula(); }
+});
+$('listaNao').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('naoDeu', li.dataset.id); });
+$('listaOk').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('entregues', li.dataset.id); });
+$('sacos').addEventListener('change', (e) => { S.est.sacos = e.target.checked; salva(); recalcula(); });
+$('btAqui').addEventListener('click', () => modo({ tipo: 'aqui' }, 'Toque no mapa onde você está'));
+$('btFechar').addEventListener('click', () => {
+  paraDeSeguir();
+  modo({ tipo: 'fechar' }, 'Toque na rua onde carro não passa. Toque de novo para liberar.', 'Pronto');
+});
+// marca ou libera a rua tocada; vale para todos os dias
+function alternaRua(px, py) {
+  if (!S.idx) return;
+  if (V.s < 0.8) { toast('Aproxime mais o mapa para escolher a rua certa.'); return; }
+  const m = mundo(px, py), r = N.maisPerto(S.idx, -m[1] / N.MY, m[0] / N.MX, null, 200);
+  if (!r || r.metros * V.s > 30) { toast('Toque em cima de uma rua.'); return; }
+  const k = N.chaveAresta(S.idx, r.aresta), nome = N.nomeDaAresta(S.idx, r.aresta), i = S.fechadas.indexOf(k);
+  if (i >= 0) { S.fechadas.splice(i, 1); toast(nome + ': liberada.'); }
+  else { S.fechadas.push(k); toast(nome + ': fechada para carro. Vale nos próximos dias.'); }
+  grava('rota:fechadas', S.fechadas);
+  desenha();
+  recalcula();
+}
+$('modoSair').addEventListener('click', () => modo(null));
+$('btCentro').addEventListener('click', () => { paraDeSeguir(); verTudo(); desenha(); });
+$('btCopiar').addEventListener('click', async () => {
+  const t = JSON.stringify(S.cor);
+  $('txtCor').value = t;
+  try { await navigator.clipboard.writeText(t); toast('Correções copiadas.'); } catch (e) { $('txtCor').select(); toast('Selecionei o texto: copie pelo menu do celular.'); }
+});
+$('btColar').addEventListener('click', () => {
+  try {
+    const novo = JSON.parse($('txtCor').value);
+    let n = 0;
+    Object.keys(novo).forEach((k) => {
+      const v = novo[k];
+      if (!Array.isArray(v) || (v.length !== 2 && v.length !== 3) || !isFinite(v[0]) || !isFinite(v[1])) return;
+      S.cor[k] = v[2] === 'm' || v[2] === 'n' ? [+v[0], +v[1], v[2]] : [+v[0], +v[1]];
+      n++;
+    });
+    grava('rota:correcoes', S.cor);
+    toast(n + ' correções guardadas.');
+    if (S.pontos.length) recalcula();
+  } catch (e) { toast('Esse texto não é um backup de correções.'); }
+});
+/* zera o progresso desta lista e volta para a tela de abrir planilha; correcoes e ruas fechadas ficam */
+$('btZerar').addEventListener('click', () => {
+  if (!S.dia) return;
+  if (!confirm('Zerar esta lista? Entregues, "Não deu" e partida voltam ao começo. Correções de pino e ruas fechadas continuam.')) return;
+  try { localStorage.removeItem(S.dia); localStorage.removeItem('rota:planilha'); } catch (e) {}
+  location.reload();
+});
+
+function modo(m, texto, botao) {
+  S.modo = m;
+  document.body.classList.toggle('com-modo', !!m);
+  $('modo').classList.toggle('on', !!m);
+  $('modoTxt').textContent = texto || '';
+  $('modoSair').textContent = botao || 'Cancelar';
+}
+
+let toastTimer = null;
+function toast(t, comDesfazer) {
+  $('toastTxt').textContent = t;
+  $('toastBt').classList.toggle('oculto', !comDesfazer);
+  $('toast').classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('on'), comDesfazer ? 6000 : 4000);
+}
+$('toastBt').addEventListener('click', () => {
+  if (!S.desfazer) return;
+  S.est = JSON.parse(S.desfazer);
+  S.desfazer = null;
+  salva();
+  $('toast').classList.remove('on');
+  recalcula();
+});
+
+/* ---------- GPS ---------- */
+function dentroDoClaude() { try { return window.top !== window.self; } catch (e) { return true; } }
+function semGps(err) {
+  if (dentroDoClaude()) toast('Aqui dentro do Claude o GPS é bloqueado. Use "Estou aqui" ou abra a versão do GitHub.');
+  else if (err && err.code === 1) toast('Localização negada. Libere a localização para este site nas configurações do navegador.');
+  else toast('Não consegui pegar o GPS agora. Tente de novo ou use "Estou aqui".');
+}
+function pegaGps(silencioso) {
+  if (!navigator.geolocation) { if (!silencioso) semGps(); return; }
+  if (!silencioso) toast('Pegando sua posição…');
+  navigator.geolocation.getCurrentPosition((pos) => {
+    S.est.partida = { lat: pos.coords.latitude, lon: pos.coords.longitude, origem: 'gps', prec: pos.coords.accuracy };
+    salva();
+    recalcula();
+  }, (err) => { if (!silencioso) semGps(err); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+}
+$('btGps').addEventListener('click', () => { pegaGps(false); ligaAoVivo(); });
+function gpsAutomatico() {
+  if (!navigator.permissions) return;
+  navigator.permissions.query({ name: 'geolocation' }).then((s) => {
+    if (s.state !== 'granted') return;
+    if (!S.est.partida) pegaGps(true);
+    ligaAoVivo();
+  }).catch(() => {});
+}
+
+/* ---------- posicao ao vivo ---------- */
+// AO.quer: o Felipe pediu o ao vivo (volta sozinho quando a tela acende de novo)
+const AO = { pos: null, id: null, quer: false, seguir: false, trava: null };
+function ligaAoVivo() {
+  if (!navigator.geolocation || dentroDoClaude()) return;
+  AO.quer = true;
+  if (AO.id !== null || document.hidden) return;
+  AO.id = navigator.geolocation.watchPosition((p) => {
+    const c = p.coords;
+    AO.pos = { lat: c.latitude, lon: c.longitude, prec: c.accuracy, rumo: c.heading, vel: c.speed };
+    if (AO.seguir) centraNoCarro();
+    desenha();
+  }, (err) => {
+    if (err.code !== 1) return; // sinal fraco ou demora: o celular tenta de novo sozinho
+    desligaAoVivo(); AO.quer = false; paraDeSeguir(); semGps(err);
+  }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+}
+function desligaAoVivo() {
+  if (AO.id !== null) navigator.geolocation.clearWatch(AO.id);
+  AO.id = null;
+}
+function centraNoCarro() {
+  if (!AO.pos) return;
+  const q = proj(AO.pos.lat, AO.pos.lon);
+  V.cx = q[0]; V.cy = q[1];
+}
+// tela acesa enquanto segue: dirigindo, o celular nao pode apagar
+async function travaTela() {
+  if (!AO.seguir || AO.trava || !navigator.wakeLock || document.hidden) return;
+  try { AO.trava = await navigator.wakeLock.request('screen'); AO.trava.addEventListener('release', () => { AO.trava = null; }); } catch (e) { AO.trava = null; }
+}
+function seguir() {
+  if (!navigator.geolocation || dentroDoClaude()) { semGps(); return; }
+  AO.seguir = true;
+  $('btSeguir').setAttribute('aria-pressed', 'true'); $('btSeguir').classList.add('pri');
+  ligaAoVivo();
+  V.s = Math.max(V.s, 1.5);
+  if (AO.pos) { centraNoCarro(); desenha(); } else toast('Procurando sua posição…');
+  travaTela();
+}
+function paraDeSeguir() {
+  if (!AO.seguir) return;
+  AO.seguir = false;
+  $('btSeguir').setAttribute('aria-pressed', 'false'); $('btSeguir').classList.remove('pri');
+  if (AO.trava) AO.trava.release().catch(() => {});
+}
+$('btSeguir').addEventListener('click', () => (AO.seguir ? paraDeSeguir() : seguir()));
+// tela apagada ou app em segundo plano: larga o GPS para poupar bateria; volta ao acender
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { desligaAoVivo(); return; }
+  if (AO.quer) ligaAoVivo();
+  travaTela();
+});
+
+/* ---------- desenho do mapa ---------- */
+const cv = $('mapa'), ctx = cv.getContext('2d');
+const V = { s: 0.4, cx: -41.95 * N.MX, cy: 18.857 * N.MY, w: 300, h: 300, ox: 150, oy: 150, aw: 240, ah: 240 };
+function proj(lat, lon) { return [lon * N.MX, -lat * N.MY]; }
+function tela(x, y) { return [(x - V.cx) * V.s + V.ox, (y - V.cy) * V.s + V.oy]; }
+function mundo(px, py) { return [(px - V.ox) / V.s + V.cx, (py - V.oy) / V.s + V.cy]; }
+const sonda = document.createElement('i');
+sonda.style.display = 'none';
+document.body.appendChild(sonda);
+function cor(nome) { sonda.style.color = 'var(' + nome + ')'; return getComputedStyle(sonda).color || '#888'; }
+
+function redimensiona() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  V.w = r.width; V.h = r.height; area();
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  desenha();
+}
+const ro = new ResizeObserver(redimensiona);
+ro.observe(cv);
+
+function verTudo() {
+  const pts = ativos().map(posicao).filter(Boolean);
+  if (S.est && S.est.partida) pts.push(S.est.partida);
+  if (!pts.length) return;
+  let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+  pts.forEach((p) => { const q = proj(p.lat, p.lon); a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); });
+  V.cx = (a + c) / 2; V.cy = (b + d) / 2;
+  V.s = Math.min(3, Math.max(0.02, Math.min(V.aw / Math.max(c - a, 50), V.ah / Math.max(d - b, 50))));
+}
+function centraEm(id) {
+  const p = S.porId.get(id), pos = p && posicao(p);
+  if (!pos) return;
+  const q = proj(pos.lat, pos.lon);
+  paraDeSeguir();
+  V.cx = q[0]; V.cy = q[1]; V.s = Math.max(V.s, 1.2);
+  desenha();
+}
+
+function desenha() {
+  if (!V.w) return;
+  ctx.fillStyle = cor('--map'); ctx.fillRect(0, 0, V.w, V.h);
+  if (S.idx && caixas) {
+    const m0 = mundo(0, 0), m1 = mundo(V.w, V.h);
+    const lw = Math.max(1.5, Math.min(7, V.s * 7)); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    S.idx.linhas.forEach((l, e) => {
+      const c = caixas[e];
+      if (c[2] < m0[0] || c[0] > m1[0] || c[3] < m0[1] || c[1] > m1[1]) return;
+      l.forEach((i, k) => { const t = tela(S.idx.x[i], -S.idx.y[i]); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); });
+    });
+    ctx.strokeStyle = cor('--ruaBorda'); ctx.lineWidth = lw + 2; ctx.stroke();
+    ctx.strokeStyle = cor('--rua'); ctx.lineWidth = lw; ctx.stroke();
+    // ruas que o Felipe marcou como "aqui nao passa carro": tracejado vermelho
+    const fech = N.arestasDasChaves(S.idx, S.fechadas);
+    if (fech.length) {
+      ctx.save(); ctx.strokeStyle = cor('--bad'); ctx.lineWidth = Math.max(3, Math.min(6, V.s * 4)); ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      fech.forEach((e) => S.idx.linhas[e].forEach((i, k) => { const t = tela(S.idx.x[i], -S.idx.y[i]); if (k) ctx.lineTo(t[0], t[1]); else ctx.moveTo(t[0], t[1]); }));
+      ctx.stroke(); ctx.restore();
+    }
+    if (V.s > 1.5) {
+      ctx.fillStyle = cor('--soft'); ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
+      const vistos = new Set();
+      S.idx.linhas.forEach((l, e) => {
+        const nome = S.idx.ruas.nomes[S.idx.ruas.arestas[e][4]];
+        if (!nome || vistos.has(nome) || l.length < 2) return;
+        const t = tela(S.idx.x[l[0]], -S.idx.y[l[0]]), u = tela(S.idx.x[l[l.length - 1]], -S.idx.y[l[l.length - 1]]);
+        const mx = (t[0] + u[0]) / 2, my = (t[1] + u[1]) / 2;
+        if (mx < 0 || my < 0 || mx > V.w || my > V.h || Math.hypot(u[0] - t[0], u[1] - t[1]) < 90) return;
+        vistos.add(nome);
+        ctx.save(); ctx.translate(mx, my);
+        let ang = Math.atan2(u[1] - t[1], u[0] - t[0]);
+        if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+        ctx.rotate(ang); ctx.fillText(nome, 0, -4); ctx.restore();
+      });
+    }
+  }
+  if (!S.est) { desenhaEu(); return; }
+  S.est.entregues.forEach((id) => {
+    const p = S.porId.get(id), pos = p && posicao(p);
+    if (!pos) return;
+    const t = tela.apply(null, proj(pos.lat, pos.lon));
+    ctx.fillStyle = cor('--feito'); ctx.beginPath(); ctx.arc(t[0], t[1], 4, 0, 7); ctx.fill();
+  });
+  const pts = visiveis().map((id) => { const p = S.porId.get(id); return { p, pos: posicao(p) }; }).filter((x) => x.pos);
+  const inicio = S.partidaUsada;
+  if (inicio && pts.length) {
+    // caminho pelas ruas; o trecho ate a proxima entrega vai em destaque, por cima
+    const trecho = (x, ant) => {
+      const c = S.caminhoAte && S.caminhoAte.get(x.p.id);
+      const linha = [];
+      if (c && c.length >= 4) for (let k = 0; k < c.length; k += 2) linha.push(tela.apply(null, proj(c[k], c[k + 1])));
+      else linha.push(tela.apply(null, proj(ant.lat, ant.lon)), tela.apply(null, proj(x.pos.lat, x.pos.lon)));
+      ctx.beginPath();
+      linha.forEach((t, k) => (k ? ctx.lineTo(t[0], t[1]) : ctx.moveTo(t[0], t[1])));
+      ctx.stroke();
+      return linha;
+    };
+    // setas no sentido da viagem, a cada `passo` px de tela; trecho curto ganha uma no meio
+    const setas = (linha, passo, tam) => {
+      let total = 0;
+      for (let k = 1; k < linha.length; k++) total += Math.hypot(linha[k][0] - linha[k - 1][0], linha[k][1] - linha[k - 1][1]);
+      if (total < 34) return;
+      let falta = Math.min(passo / 2, total / 2);
+      for (let k = 1; k < linha.length; k++) {
+        const ax = linha[k - 1][0], ay = linha[k - 1][1], dx = linha[k][0] - ax, dy = linha[k][1] - ay, L = Math.hypot(dx, dy);
+        if (!L) continue;
+        while (falta <= L) {
+          ctx.save();
+          ctx.translate(ax + dx * falta / L, ay + dy * falta / L); ctx.rotate(Math.atan2(dy, dx));
+          ctx.beginPath(); ctx.moveTo(tam, 0); ctx.lineTo(-tam * 0.7, tam * 0.85); ctx.lineTo(-tam * 0.7, -tam * 0.85); ctx.closePath();
+          ctx.fill(); ctx.restore();
+          falta += passo;
+        }
+        falta -= L;
+      }
+    };
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = cor('--acc'); ctx.globalAlpha = 0.38; ctx.lineWidth = 4;
+    const resto = [];
+    for (let k = pts.length - 1; k >= 1; k--) resto.push(trecho(pts[k], pts[k - 1].pos));
+    ctx.globalAlpha = 0.6; ctx.fillStyle = cor('--acc');
+    resto.forEach((l) => setas(l, 70, 6));
+    ctx.globalAlpha = 1; ctx.strokeStyle = '#fff'; ctx.lineWidth = 10; trecho(pts[0], inicio);
+    ctx.strokeStyle = cor('--acc'); ctx.fillStyle = '#fff'; ctx.lineWidth = 6;
+    setas(trecho(pts[0], inicio), 45, 5);
+  }
+  for (let k = pts.length - 1; k >= 0; k--) {
+    const x = pts[k], t = tela.apply(null, proj(x.pos.lat, x.pos.lon)), r = k === 0 ? 15 : 12;
+    const ruim = suspeito(x.p), forte = k === 0 || ruim;
+    ctx.fillStyle = ruim ? cor('--bad') : (k === 0 ? cor('--acc') : '#fff');
+    ctx.beginPath(); ctx.arc(t[0], t[1], r, 0, 7); ctx.fill();
+    ctx.lineWidth = forte ? 3 : 1; ctx.strokeStyle = forte ? '#fff' : 'rgba(0,0,0,.3)'; ctx.stroke();
+    if (S.sel === x.p.id) { ctx.strokeStyle = cor('--acc'); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(t[0], t[1], r + 4, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = forte ? '#fff' : cor('--ink');
+    ctx.font = '700 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(k + 1), t[0], t[1] + 1);
+  }
+  if (inicio) {
+    const t = tela.apply(null, proj(inicio.lat, inicio.lon));
+    ctx.fillStyle = cor('--ok'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(t[0], t[1], 8, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  desenhaEu();
+}
+
+// ponto azul: onde o celular esta agora; circulo claro = margem de erro do GPS; bico = para onde anda
+function desenhaEu() {
+  if (!AO.pos) return;
+  const t = tela.apply(null, proj(AO.pos.lat, AO.pos.lon)), azul = cor('--eu');
+  const raio = (AO.pos.prec || 0) * V.s;
+  if (raio > 12) {
+    ctx.globalAlpha = 0.15; ctx.fillStyle = azul;
+    ctx.beginPath(); ctx.arc(t[0], t[1], Math.min(raio, 2000), 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  if (AO.pos.rumo !== null && AO.pos.rumo !== undefined && !isNaN(AO.pos.rumo) && AO.pos.vel > 1) {
+    ctx.save(); ctx.translate(t[0], t[1]); ctx.rotate(AO.pos.rumo * Math.PI / 180);
+    ctx.fillStyle = azul; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(8, -6); ctx.lineTo(-8, -6); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = azul; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(t[0], t[1], 9, 0, 7); ctx.fill(); ctx.stroke();
+}
+
+/* ---------- toque e gestos no mapa ---------- */
+const dedos = new Map();
+let gesto = null;
+cv.addEventListener('pointerdown', (e) => {
+  cv.setPointerCapture(e.pointerId);
+  dedos.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (dedos.size === 1) gesto = { x0: e.offsetX, y0: e.offsetY, t0: Date.now(), cx: V.cx, cy: V.cy, moveu: false };
+  else if (dedos.size === 2) {
+    const [a, b] = Array.from(dedos.values());
+    gesto = { pinca: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: V.s, meio: mundo((a.x + b.x) / 2, (a.y + b.y) / 2), moveu: true };
+  }
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!dedos.has(e.pointerId) || !gesto) return;
+  dedos.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  if (gesto.pinca && dedos.size === 2) {
+    const [a, b] = Array.from(dedos.values());
+    V.s = Math.min(8, Math.max(0.02, gesto.s0 * Math.hypot(a.x - b.x, a.y - b.y) / gesto.d0));
+    V.cx = gesto.meio[0] - ((a.x + b.x) / 2 - V.ox) / V.s;
+    V.cy = gesto.meio[1] - ((a.y + b.y) / 2 - V.oy) / V.s;
+  } else if (!gesto.pinca) {
+    const dx = e.offsetX - gesto.x0, dy = e.offsetY - gesto.y0;
+    if (Math.hypot(dx, dy) > 8) { gesto.moveu = true; paraDeSeguir(); }
+    V.cx = gesto.cx - dx / V.s; V.cy = gesto.cy - dy / V.s;
+  }
+  desenha();
+});
+function solta(e) {
+  if (!dedos.has(e.pointerId)) return;
+  dedos.delete(e.pointerId);
+  if (gesto && !gesto.pinca && !gesto.moveu && Date.now() - gesto.t0 < 600) toque(e.offsetX, e.offsetY);
+  if (dedos.size === 1) { const [a] = Array.from(dedos.values()); gesto = { x0: a.x, y0: a.y, t0: 0, cx: V.cx, cy: V.cy, moveu: true }; }
+  else if (!dedos.size) gesto = null;
+}
+cv.addEventListener('pointerup', solta);
+cv.addEventListener('pointercancel', solta);
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const m = mundo(e.offsetX, e.offsetY);
+  V.s = Math.min(8, Math.max(0.02, V.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
+  V.cx = m[0] - (e.offsetX - V.ox) / V.s; V.cy = m[1] - (e.offsetY - V.oy) / V.s;
+  desenha();
+}, { passive: false });
+
+function toque(px, py) {
+  const m = mundo(px, py), lat = -m[1] / N.MY, lon = m[0] / N.MX;
+  if (S.modo && S.modo.tipo === 'mover') {
+    S.cor[S.modo.id] = [lat, lon, 'm'];
+    grava('rota:correcoes', S.cor);
+    modo(null);
+    toast('Pino corrigido. Vale também nos próximos dias.');
+    recalcula();
+    return;
+  }
+  if (S.modo && S.modo.tipo === 'fechar') { alternaRua(px, py); return; }
+  if (S.modo && S.modo.tipo === 'aqui') {
+    S.est.partida = { lat, lon, origem: 'toque' };
+    salva(); modo(null); recalcula();
+    return;
+  }
+  let melhor = null, dm = 26;
+  visiveis().forEach((id) => {
+    const pos = posicao(S.porId.get(id));
+    if (!pos) return;
+    const t = tela.apply(null, proj(pos.lat, pos.lon)), d = Math.hypot(t[0] - px, t[1] - py);
+    if (d < dm) { dm = d; melhor = id; }
+  });
+  if (melhor) mostra(melhor);
+}
+
+/* ---------- abrir: retoma a planilha de hoje, se houver ---------- */
+const guardada = ler('rota:planilha', null);
+if (N && guardada && guardada.data === hoje() && Array.isArray(guardada.linhas)) abre(guardada.linhas, guardada.nome);
+
+if ('serviceWorker' in navigator && !dentroDoClaude() && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+}
+</script>
+</body>
+</html>
