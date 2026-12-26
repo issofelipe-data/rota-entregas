@@ -205,7 +205,6 @@ body:not(.com-dia) #lado{display:none}
    <details id="secOk"><summary id="sumOk">Entregues (0)</summary><ul id="listaOk"></ul></details>
    <div id="barra" class="opcoes oculto">
     <a class="bt pri" id="btMaps" href="#" target="_blank" rel="noopener">Abrir próximos 10 no Maps</a>
-    <label class="sw"><input type="checkbox" id="sacos"> Sacos</label>
    </div>
    <div id="partida"></div>
    <details><summary>Correções de pino (backup)</summary>
@@ -371,7 +370,7 @@ async function abre(linhas, nome, gravar) {
   S.porId = new Map(pontos.map((p) => [p.id, p]));
   // estado antigo sem codigos de pacote: deriva dos enderecos entregues
   if (!anterior.tns) S.est.entregues.forEach((id) => { const p = S.porId.get(id); if (p) p.pacotes.forEach((x) => S.est.tns.push(x.tn)); });
-  $('sacos').checked = S.est.sacos;
+  S.est.sacos = false; // saco e so como o Felipe arruma o bau: a rota vai sempre pelas paradas
   $('vazio').classList.add('oculto');
   $('app').classList.remove('oculto');
   $('barra').classList.remove('oculto');
@@ -633,7 +632,6 @@ function render() {
   $('lista').innerHTML = vis.map((id, k) => {
     const p = S.porId.get(id);
     const tags = [];
-    if (S.est.sacos && p.dezena != null) tags.push('<span class="tag">saco ' + p.dezena + '-' + (p.dezena + 9) + '</span>');
     if (S.pegos.has(id)) tags.push('<span class="tag">no caminho</span>');
     if (S.cor[id]) tags.push('<span class="tag ok">' + (S.cor[id][2] === 'n' ? 'pelo número' : 'pino corrigido') + '</span>');
     if (suspeito(p)) tags.push('<span class="tag bad">pino suspeito</span>');
@@ -860,6 +858,12 @@ $('puxa').addEventListener('click', () => {
 });
 /* ---------- menu "mais" ---------- */
 const MENU = { bt: null, itens: [] };
+const VERSAO_APP = 9;
+async function atualizaApp() {
+  toast('Buscando a versão nova…');
+  try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {}
+  location.reload();
+}
 const aparece = (el) => !!el && el.getClientRects().length > 0;
 function itensMenu() {
   const it = [], id = emDestaque(), vis = visiveis();
@@ -871,7 +875,6 @@ function itensMenu() {
     it.push(['Ver esta parada no mapa', () => { abreFolha(false); centraEm(id); }]);
     if (vis.length > 1) it.push(['Ver todas as paradas', () => rolaPara($('titLista'))]);
     if (aparece($('btMaps'))) it.push(['Abrir próximos 10 no Maps', () => $('btMaps').click()]);
-    it.push([S.est.sacos ? 'Desligar Sacos' : 'Ligar Sacos', () => $('sacos').click()]);
     if (feitos) it.push(['Compartilhar o dia', compartilha]);
   } else {
     it.push(['Ver o dia no mapa', () => { abreFolha(false); paraDeSeguir(); verTudo(); desenha(); }]);
@@ -880,6 +883,8 @@ function itensMenu() {
   it.push(null);
   it.push(['Abrir outra planilha', () => $('arquivo').click()]);
   if (id || conferindo()) it.push(['Zerar esta lista', () => $('btZerar').click(), 'zerar']);
+  it.push(null);
+  it.push(['Atualizar o app (versão ' + VERSAO_APP + ')', atualizaApp]);
   return it;
 }
 function abreMenu(bt) {
@@ -983,7 +988,6 @@ $('avisos').addEventListener('click', (e) => {
 });
 $('listaNao').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('naoDeu', li.dataset.id); });
 $('listaOk').addEventListener('click', (e) => { const li = e.target.closest('li'); if (li && e.target.closest('button')) tira('entregues', li.dataset.id); });
-$('sacos').addEventListener('change', (e) => { S.est.sacos = e.target.checked; salva(); recalcula(); });
 $('btAqui').addEventListener('click', () => modo({ tipo: 'aqui' }, 'Toque no mapa onde você está'));
 $('btFechar').addEventListener('click', () => {
   paraDeSeguir();
@@ -1403,7 +1407,12 @@ if (N && guardada && guardada.data === hoje() && Array.isArray(guardada.linhas))
 if ('serviceWorker' in navigator && !dentroDoClaude() && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.serviceWorker.controller) {
-    const abriu = Date.now();
+    let abriu = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) return;
+      abriu = Date.now();
+      navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
+    });
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (Date.now() - abriu < 20000) location.reload(); });
   }
 }
