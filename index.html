@@ -127,6 +127,13 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
 #vazio .nota{display:flex;align-items:center;gap:8px;text-align:left;font-size:13px;margin:12px 6px 0;max-width:none}
 .intro{margin:8px 6px 0;text-align:center;font-size:15px;color:var(--soft)}
 .redondo.vazio{visibility:hidden}
+body:not(.com-dia) #lado{display:none}
+#topo{cursor:pointer;-webkit-tap-highlight-color:transparent}#topo:focus-visible{outline:3px solid var(--eu);outline-offset:2px}
+#menu{position:fixed;z-index:8;width:248px;max-width:calc(100% - 24px);padding:6px;border-radius:20px;display:none;flex-direction:column;background:rgba(250,249,247,.96);box-shadow:0 12px 40px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.9)}
+#menu.on{display:flex}
+#menu button{justify-content:flex-start;width:100%;min-height:46px;padding:0 14px;border:0;border-radius:14px;background:transparent;box-shadow:none;font-weight:500;text-align:left}
+#menu button:hover{background:var(--tinta)}#menu button.zerar{color:var(--bad)}
+#menu hr{border:0;height:1px;margin:4px 10px;background:rgba(60,60,67,.18)}
 #app.conferindo #titAvisos,#app.conferindo #titLista,#app.conferindo #lista,#app.conferindo #secNao,#app.conferindo #secOk,#app.conferindo #barra,#app.conferindo #partida{display:none}
 #comecar{position:sticky;bottom:-14px;z-index:1;margin:2px -14px 0;padding:10px 14px 14px;background:linear-gradient(180deg,rgba(244,242,238,0),rgba(244,242,238,.9) 22%);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-mask:linear-gradient(180deg,transparent,#000 14px);mask:linear-gradient(180deg,transparent,#000 14px)}
 #comecar button{width:100%;height:52px;border-radius:26px;font-size:17px}
@@ -158,7 +165,7 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
 <body>
 <canvas id="mapa" aria-label="Mapa da rota"></canvas>
 <input type="file" id="arquivo" accept=".xlsx,.xls,.csv">
-<div id="topo" class="vidro"><span id="anel" class="anel oculto" aria-hidden="true"></span><span class="st" id="status">Abra a planilha do dia</span></div>
+<div id="topo" class="vidro" role="button" tabindex="0"><span id="anel" class="anel oculto" aria-hidden="true"></span><span class="st" id="status">Abra a planilha do dia</span></div>
 <div id="lado">
  <div id="flut" class="vidro">
   <button id="btSeguir" title="Seguir minha posição ao vivo" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 3.5L3 10.6l7.2 2.2 2.2 7.2z" fill="currentColor" stroke="none"/></svg><span>Seguir</span></button>
@@ -209,6 +216,7 @@ footer{font-size:12px;color:var(--soft);padding:12px 4px 4px}
   </div>
  </div>
 </section>
+<div id="menu" class="vidro" role="menu" aria-label="Mais opções"></div>
 <div id="pilha">
  <div id="modo"><span id="modoTxt"></span><button id="modoSair">Cancelar</button></div>
  <div id="toast" role="status"><span id="toastTxt"></span><button id="toastBt" class="oculto">Desfazer</button></div>
@@ -365,6 +373,7 @@ async function abre(linhas, nome, gravar) {
   $('vazio').classList.add('oculto');
   $('app').classList.remove('oculto');
   $('barra').classList.remove('oculto');
+  document.body.classList.add('com-dia');
   status('Conferindo pinos…');
   try {
     aposentaAntigas();
@@ -677,7 +686,7 @@ function renderFim(box) {
   if (r.pri && r.ult && r.ult - r.pri > 60000) blocos.push(['Na rua', duracao(r.ult - r.pri)], ['Endereços', String(S.pontos.length)]);
   box.innerHTML = '<div class="cab"><span class="redondo vazio" aria-hidden="true"></span>' +
     '<div class="tit"><b>' + (r.volta.length ? 'Rota terminada' : 'Tudo entregue') + '</b><span class="pilula">' + esc(textoDia()) + '</span></div>' +
-    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">' + IC.mais + '</button></div>' +
     (r.ult ? '<p class="intro">Última entrega às ' + hora(r.ult) + '.</p>' : '') +
     '<div class="blocos">' + blocos.map((b) => '<div><small>' + b[0] + '</small><b>' + esc(b[1]) + '</b></div>').join('') + '</div>' +
     (r.volta.length ? '<h3 class="sec">Voltam para o galpão</h3><ul class="grupo" style="margin-top:0">' + r.volta.map((v) =>
@@ -702,7 +711,7 @@ function renderConferir(box) {
   box.dataset.id = '';
   box.innerHTML = '<div class="cab"><span class="redondo vazio" aria-hidden="true"></span>' +
     '<div class="tit"><b>Confira ' + (sus > 1 ? sus + ' pinos' : '1 pino') + '</b><span class="pilula">' + at.length + ' endereços hoje</span></div>' +
-    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">' + IC.mais + '</button></div>' +
     '<p class="intro">' + (bons ? (bons > 1 ? 'Os outros ' + bons + ' já estão no lugar. ' : 'O outro já está no lugar. ') : '') +
     'Toque num aviso para ver no mapa onde o pino caiu e onde fica o número.</p>';
 }
@@ -748,7 +757,7 @@ function renderProx() {
   box.innerHTML = '<div class="cab">' +
     '<button class="redondo" data-a="lista" aria-label="Ver todas as paradas">' + IC.lista + '</button>' +
     '<div class="tit"><b>' + (prim ? 'Próxima parada' : 'Parada escolhida') + '</b><span class="pilula">' + esc(pilula) + '</span></div>' +
-    '<button class="redondo" data-a="mais" aria-label="Mais opções">' + IC.mais + '</button></div>' +
+    '<button class="redondo" data-a="mais" aria-label="Mais opções" aria-haspopup="menu" aria-expanded="false">' + IC.mais + '</button></div>' +
     (prim ? '' : '<button class="voltar" data-a="voltar">Voltar para a próxima parada</button>') +
     '<ul class="grupo">' +
     '<li class="end"><span class="ic ' + (suspeito(p) ? 'verm' : 'azul') + '">' + IC.pino + '</span><span><b>' + esc(p.enderecoTexto) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></li>' +
@@ -773,6 +782,72 @@ $('puxa').addEventListener('click', () => {
   abreFolha(abrir);
   if (!abrir) $('rola').scrollTop = 0;
 });
+/* ---------- menu "mais" ---------- */
+const MENU = { bt: null, itens: [] };
+const aparece = (el) => !!el && el.getClientRects().length > 0;
+function itensMenu() {
+  const it = [], id = emDestaque(), vis = visiveis();
+  const feitos = S.est.entregues.length + S.est.naoDeu.length;
+  if (conferindo()) {
+    it.push(['Ver tudo no mapa', () => { abreFolha(false); paraDeSeguir(); verTudo(); desenha(); }]);
+    it.push(['Começar sem conferir', () => $('btComecar').click()]);
+  } else if (id) {
+    it.push(['Ver esta parada no mapa', () => { abreFolha(false); centraEm(id); }]);
+    if (vis.length > 1) it.push(['Ver todas as paradas', () => rolaPara($('titLista'))]);
+    if (aparece($('btMaps'))) it.push(['Abrir próximos 10 no Maps', () => $('btMaps').click()]);
+    it.push([S.est.sacos ? 'Desligar Sacos' : 'Ligar Sacos', () => $('sacos').click()]);
+    if (feitos) it.push(['Compartilhar o dia', compartilha]);
+  } else {
+    it.push(['Ver o dia no mapa', () => { abreFolha(false); paraDeSeguir(); verTudo(); desenha(); }]);
+    if (S.est.entregues.length) it.push(['Ver entregues', () => { $('secOk').open = true; rolaPara($('secOk')); }]);
+  }
+  it.push(null);
+  it.push(['Abrir outra planilha', () => $('arquivo').click()]);
+  if (id || conferindo()) it.push(['Zerar esta lista', () => $('btZerar').click(), 'zerar']);
+  return it;
+}
+function abreMenu(bt) {
+  const m = $('menu');
+  MENU.itens = itensMenu();
+  m.innerHTML = MENU.itens.map((x, k) => (x ? '<button role="menuitem" data-k="' + k + '"' + (x[2] ? ' class="' + x[2] + '"' : '') + '>' + esc(x[0]) + '</button>' : '<hr>')).join('');
+  m.classList.add('on');
+  const r = bt.getBoundingClientRect(), h = m.offsetHeight, w = m.offsetWidth;
+  let top = r.bottom + 8;
+  if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 8);
+  m.style.top = top + 'px';
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  bt.setAttribute('aria-expanded', 'true');
+  MENU.bt = bt;
+  m.querySelector('button').focus({ preventScroll: true });
+}
+function fechaMenu() {
+  if (!MENU.bt) return;
+  $('menu').classList.remove('on');
+  MENU.bt.setAttribute('aria-expanded', 'false');
+  MENU.bt = null;
+}
+$('menu').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const f = MENU.itens[+b.dataset.k][1];
+  fechaMenu();
+  f();
+});
+document.addEventListener('click', (e) => { if (MENU.bt && !e.target.closest('#menu') && e.target.closest('button') !== MENU.bt) fechaMenu(); }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && MENU.bt) { const b = MENU.bt; fechaMenu(); b.focus(); } });
+$('rola').addEventListener('scroll', fechaMenu, { passive: true });
+window.addEventListener('resize', fechaMenu);
+
+/* ---------- topo: sem planilha abre o arquivo; com planilha abre a lista ---------- */
+function tocaTopo() {
+  if (!S.dia) { $('arquivo').click(); return; }
+  if (conferindo()) rolaPara($('avisos'));
+  else if (visiveis().length) rolaPara($('titLista'));
+  else { abreFolha(true); $('rola').scrollTop = 0; }
+}
+$('topo').addEventListener('click', tocaTopo);
+$('topo').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tocaTopo(); } });
+
 $('prox').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
@@ -791,7 +866,7 @@ $('prox').addEventListener('click', (e) => {
   else if (a === 'fechar') $('btZerar').click();
   else if (a === 'voltar') { S.sel = null; render(); }
   else if (a === 'lista') rolaPara($('titLista'));
-  else if (a === 'mais') rolaPara($('barra'));
+  else if (a === 'mais') (MENU.bt === b ? fechaMenu() : abreMenu(b));
   else if (a === 'aviso') rolaPara(document.querySelector('#avisos .aviso[data-id="' + CSS.escape(id) + '"]'));
 });
 // area do mapa que a folha nao cobre: e ali que a rota e o carro ficam centrados
@@ -1008,7 +1083,8 @@ const ro = new ResizeObserver(redimensiona);
 ro.observe(cv);
 
 function verTudo() {
-  const pts = ativos().map(posicao).filter(Boolean);
+  let pts = ativos().map(posicao).filter(Boolean);
+  if (!pts.length && S.pontos) pts = S.pontos.map(posicao).filter(Boolean);
   if (S.est && S.est.partida) pts.push(S.est.partida);
   if (!pts.length) return;
   let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
